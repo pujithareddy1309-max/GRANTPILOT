@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrantPilot — Integrated Grant & CSR Analytics Workspace</title>
+  <!-- GrantPilot welcome intro: plays before the existing login/workspace UI -->
+  <link rel="stylesheet" href="grantpilot-intro-handoff/intro.css" />
+  <script src="grantpilot-intro-handoff/intro.js" defer></script>
+
+
+  <!-- Fonts: Shantell Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Shantell+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Shantell Sans"', 'cursive', 'system-ui', 'sans-serif'],
+            serif: ['"Shantell Sans"', 'cursive', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            parchment: '#F3EFE6',
+            cream: '#FAF8F3',
+            vellum: '#EFECE3',
+            ink: '#141413',
+            inkSec: '#4A4945',
+            inkMuted: '#78766F',
+            hairline: '#DED8C8',
+            forest: '#3E5E3E',
+            forestDark: '#2C442C',
+            forestTint: '#E6EFE5',
+            brass: '#C8A96E',
+            brassTint: '#F6EFE0',
+            terracotta: '#B65A3A',
+            terracottaTint: '#F9EAE4',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js v4.4.1 -->
+  <!-- Supabase Authentication -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+<script src="auth-config.js" defer></script>
+<script src="grantpilot-auth.js" defer></script>
+<script src="grantpilot-compliance.js"></script>
+<script src="grantpilot-org.js" defer></script>
+<script src="grantpilot-documents.js" defer></script>
+<script src="grantpilot-grants.js" defer></script>
+  <style>
+    :root {
+      --bg-parchment: #F3EFE6;
+      --bg-cream: #FAF8F3;
+      --bg-vellum: #EFECE3;
+      --ink-primary: #141413;
+      --ink-secondary: #4A4945;
+      --ink-muted: #78766F;
+      --border-hairline: #DED8C8;
+      --accent-forest: #3E5E3E;
+      --accent-forest-dark: #2C442C;
+      --accent-forest-tint: #E6EFE5;
+      --accent-brass: #C8A96E;
+      --accent-brass-tint: #F6EFE0;
+      --accent-terracotta: #B65A3A;
+      --accent-terracotta-tint: #F9EAE4;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-parchment);
+      color: var(--ink-primary);
+      font-family: 'Shantell Sans', cursive, system-ui, sans-serif;
+      background-image: radial-gradient(rgba(20, 20, 19, 0.032) 1px, transparent 0);
+      background-size: 22px 22px;
+    }
+
+    input, select, textarea, button {
+      font-family: 'Shantell Sans', cursive, system-ui, sans-serif;
+    }
+
+    .editorial-card {
+      background-color: var(--bg-cream);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 2px 10px rgba(20, 20, 19, 0.035);
+    }
+
+    .editorial-input {
+      background-color: var(--bg-vellum);
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-primary);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+
+    .editorial-input::placeholder {
+      color: #8C8577;
+    }
+
+    .editorial-input:focus {
+      outline: none;
+      background-color: #FFFFFF;
+      border-color: var(--accent-forest);
+      box-shadow: 0 0 0 3px rgba(62, 94, 62, 0.14);
+    }
+
+    /* 7-Wedge Heptagonal Button Wheel Styles */
+    .hepta-wedge-group {
+      cursor: pointer;
+      outline: none;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hepta-wedge-shape {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, stroke-width 0.2s ease;
+      stroke: #141413;
+      stroke-width: 2;
+      stroke-linejoin: round;
+    }
+
+    .hepta-wedge-group:hover .hepta-wedge-shape,
+    .hepta-wedge-group:focus-visible .hepta-wedge-shape {
+      filter: brightness(0.96) contrast(1.04);
+      stroke-width: 2.8;
+    }
+
+    .hepta-wedge-group.is-active .hepta-wedge-shape {
+      filter: brightness(0.92) saturate(1.12);
+      stroke: #141413;
+      stroke-width: 3.4;
+    }
+
+    .hepta-wedge-group:focus-visible {
+      outline: 2px solid #2C442C;
+      outline-offset: 2px;
+    }
+
+    .page-view {
+      animation: pageFade 0.2s ease-out;
+    }
+
+    @keyframes pageFade {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .isotype-item {
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+    .isotype-item:hover {
+      transform: scale(1.22);
+    }
+
+    @media print {
+      aside, .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+      .editorial-card { box-shadow: none !important; border-color: #CCCCCC !important; }
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-parchment); }
+    ::-webkit-scrollbar-thumb { background: #C6BCA8; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row overflow-x-hidden">
+  <!-- Welcome animation overlays the existing app and login screen on every page load -->
+  <section id="grantpilot-intro" class="grantpilot-intro" aria-label="GrantPilot welcome animation">
+    <video id="grantpilot-intro-video" autoplay muted playsinline preload="auto" aria-label="GrantPilot welcome video">
+      <source src="grantpilot-intro-handoff/Man_climbing_stairs_and_entering_34776d7e.mp4" type="video/mp4">
+    </video>
+    <div id="grantpilot-intro-controls" class="intro-controls">
+      <button id="grantpilot-intro-play" type="button">Replay intro with sound</button>
+      <button id="grantpilot-intro-skip" type="button">Skip intro</button>
+    </div>
+  </section>
+  <!-- Mobile Drawer Backdrop -->
+  <div id="mobile-backdrop" onclick="closeMobileDrawer()" class="fixed inset-0 bg-ink/35 backdrop-blur-[1px] z-40 hidden lg:hidden no-print"></div>
+
+  <!-- Left Persistent Sidebar (256px) -->
+  <aside id="left-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-cream border-r border-hairline flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0 no-print">
+    <div class="overflow-y-auto">
+      <!-- Brand Header -->
+      <div class="px-5 py-4 border-b border-hairline flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-forest text-cream flex items-center justify-center border border-ink/15 shadow-2xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="12 2 20.66 7 20.66 17 12 22 3.34 17 3.34 7" />
+              <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+            </svg>
+          </div>
+          <div>
+            <span class="font-bold text-[21px] leading-none tracking-tight text-ink">GrantPilot</span>
+            <span class="block text-[10px] font-mono uppercase tracking-widest text-inkMuted mt-0.5">Grant & CSR Studio</span>
+          </div>
+        </div>
+        <button type="button" onclick="closeMobileDrawer()" class="lg:hidden p-1 rounded text-inkMuted hover:text-ink" aria-label="Close sidebar">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- WORKSPACE Section -->
+      <div class="px-3 pt-4 pb-2">
+        <p class="px-2.5 mb-2 text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-inkMuted">
+          WORKSPACE
+        </p>
+        <nav class="space-y-1" aria-label="Workspace Navigation">
+          <button type="button" data-nav="/dashboard" onclick="navigateRoute('/dashboard')" class="sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-inkSec hover:text-ink hover:bg-vellum transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Dashboard</span>
+            </span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-forestTint text-forestDark border border-forest/20">7D</span>
+          </button>
+
+          <button type="button" data-nav="/organization-profile" onclick="navigateRoute('/organization-profile')" class="sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-semibold bg-forestTint text-forestDark border border-forest/25 transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0 text-forest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>
+              <span>Organization Profile</span>
+            </span>
+            <span id="sidebar-profile-pct" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cream border border-hairline text-ink">0%</span>
+          </button>
+
+          <button type="button" data-nav="/grant-discovery" onclick="navigateRoute('/grant-discovery')" class="sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-inkSec hover:text-ink hover:bg-vellum transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+              <span>Grant Discovery</span>
+            </span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-vellum border border-hairline text-ink">6</span>
+          </button>
+
+          <button type="button" data-nav="/ai-proposal-generator" onclick="navigateRoute('/ai-proposal-generator')" class="sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-inkSec hover:text-ink hover:bg-vellum transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>AI Proposal Generator</span>
+            </span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-brassTint border border-brass/50 text-ink">RAG</span>
+          </button>
+
+          <button type="button" data-nav="/compliance-checker" onclick="navigateRoute('/compliance-checker')" class="sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-inkSec hover:text-ink hover:bg-vellum transition text-left">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span>Compliance Checker</span>
+            </span>
+            <span id="sidebar-compliance-pct" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-vellum border border-hairline text-ink">75%</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- PREFERENCES Section -->
+      <div class="px-3 pt-2 pb-4">
+        <p class="px-2.5 mb-2 text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-inkMuted">
+          PREFERENCES
+        </p>
+        <button type="button" data-nav="/settings" onclick="navigateRoute('/settings')" class="sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-inkSec hover:text-ink hover:bg-vellum transition text-left">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </span>
+        </button>
+
+        <!-- Need Assistance Card -->
+        <div class="mt-4 mx-1 p-3.5 rounded-xl bg-brassTint/85 border border-brass/55">
+          <div class="flex items-center gap-1.5 text-xs font-bold text-ink">
+            <svg class="w-3.5 h-3.5 text-forest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3 1.9 5.8L20 10.7l-5.8 1.9L12 18.7l-1.9-6.1L4 10.7l6.1-1.9L12 3z"/></svg>
+            <span>Need assistance?</span>
+          </div>
+          <p class="text-[11px] text-inkSec leading-relaxed mt-1">
+            We’re here to help you find the right funding.
+          </p>
+          <button type="button" onclick="navigateRoute('/grant-discovery')" class="mt-2.5 w-full py-1.5 px-2.5 rounded-lg bg-cream hover:bg-white border border-hairline text-[11px] font-semibold text-forestDark transition flex items-center justify-center gap-1">
+            <span>Explore Matched Grants →</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom NGO Admin Footer -->
+    <div class="p-3.5 border-t border-hairline bg-vellum/70">
+      <button id="sidebar-account-button" type="button" onclick="toggleAccountMenu()" aria-label="Open account menu" class="w-full flex items-center gap-2.5 rounded-lg text-left hover:bg-cream/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forest">
+        <span id="sidebar-avatar" class="w-8 h-8 rounded-full bg-forest text-cream font-mono text-xs font-bold flex items-center justify-center border border-ink/20 shrink-0">NG</span>
+        <span class="min-w-0">
+          <span id="sidebar-admin-name" class="block text-xs font-bold text-ink truncate">NGO Admin</span>
+          <span id="sidebar-org-sub" class="block text-[11px] text-inkMuted truncate">Organization Admin</span>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Container -->
+  <div class="flex-1 min-w-0 flex flex-col">
+
+    <!-- Top Utility Bar (56px+) -->
+    <header class="bg-cream/95 backdrop-blur-xs border-b border-hairline px-4 sm:px-7 py-2.5 sticky top-0 z-30 space-y-2 no-print">
+      <div class="min-h-[34px] flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openMobileDrawer()" class="lg:hidden p-1.5 rounded-lg border border-hairline bg-vellum text-ink" aria-label="Open menu">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
+          <div class="flex items-center gap-1.5 text-xs font-medium text-inkMuted">
+            <button type="button" onclick="navigateRoute('/dashboard')" class="hover:text-ink transition">Workspace</button>
+            <span class="text-hairline">/</span>
+            <span id="top-breadcrumb-page" class="font-bold text-ink">Organization Profile</span>
+            <span id="top-hash-pill" class="hidden md:inline-block ml-1 font-mono text-[10px] px-2 py-0.5 rounded bg-vellum border border-hairline text-inkMuted">#/organization-profile</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="fillSampleNGOData()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-brassTint hover:bg-brass/35 text-ink border border-brass/50 transition inline-flex items-center gap-1">
+            <span>✦ Fill Sample NGO</span>
+          </button>
+          <button type="button" onclick="resetWorkspaceData()" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-vellum hover:bg-parchment text-inkSec hover:text-ink border border-hairline transition">
+            Reset
+          </button>
+          <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-forestTint border border-forest/20 text-[11px] font-semibold text-forestDark">
+            <span class="w-1.5 h-1.5 rounded-full bg-forest"></span>
+            <span>System operational</span>
+          </div>
+          <div class="relative">
+            <button type="button" onclick="toggleAccountMenu()" id="top-avatar" aria-label="Open account menu" aria-haspopup="menu" aria-expanded="false" class="w-8 h-8 rounded-full bg-forestTint border border-forest/30 text-forestDark font-mono text-[11px] font-bold flex items-center justify-center hover:ring-2 hover:ring-forest/25">
+              <span id="top-avatar-initials">NG</span>
+            </button>
+            <div id="account-menu" role="menu" class="hidden absolute top-full right-0 mt-2 z-[70] w-72 rounded-xl border border-hairline bg-white p-3 shadow-xl">
+              <div class="border-b border-hairline px-2 pb-3">
+                <p id="account-menu-name" class="text-sm font-bold text-ink">NGO Admin</p>
+                <p class="mt-0.5 text-xs text-inkMuted">No sign-in required</p>
+                <p class="mt-1 text-[11px] font-semibold text-forestDark">Workspace</p>
+                <p id="account-menu-org" class="mt-1 truncate text-[11px] text-inkSec">Organization not set</p>
+              </div>
+              <div class="space-y-1 pt-2">
+                <button type="button" role="menuitem" onclick="navigateFromAccountMenu('/organization-profile')" class="w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-ink hover:bg-vellum">Organization profile</button>
+                <button type="button" role="menuitem" onclick="navigateFromAccountMenu('/settings')" class="w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-ink hover:bg-vellum">Workspace preferences</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </header>
+
+    <!-- Main Page Views -->
+    <main class="px-4 sm:px-7 py-6 max-w-6xl w-full mx-auto space-y-6">
+
+      <!-- =================================================================== -->
+      <!-- PAGE 1: DASHBOARD (#/dashboard) - dashboard.html -->
+      <!-- =================================================================== -->
+      <section id="page-dashboard" class="page-view hidden">
+        <iframe title="GrantPilot Interactive Dashboard" src="dashboard.html" class="w-full border-0 rounded-2xl" style="height: 2400px;"></iframe>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 2: ORGANIZATION PROFILE (#/organization-profile - DEFAULT)     -->
+      <!-- =================================================================== -->
+      <section id="page-organization-profile" class="page-view space-y-6">
+        <!-- Header + Live PROFILE COMPLETION Card (17 items total: 8 required details + 5 project fields + 4 compliance checkboxes) -->
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-5">
+          <div>
+            <div class="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-forest">
+              <span>MODULE 02</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-ink tracking-tight mt-1">
+              Organization Profile
+            </h1>
+            <p class="text-sm text-inkSec mt-1">
+              Manage your organization’s information, projects and important documents.
+            </p>
+          </div>
+
+          <div class="editorial-card rounded-xl px-4 py-3.5 w-full sm:w-64 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-inkMuted">
+                PROFILE COMPLETION
+              </span>
+              <span id="profile-completion-badge" class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-vellum text-inkMuted border border-hairline">
+                Draft
+              </span>
+            </div>
+            <div class="flex items-baseline justify-between mt-1.5 mb-2">
+              <span id="profile-completion-pct" class="text-2xl font-bold text-ink leading-none">0%</span>
+              <span id="profile-completion-fraction" class="text-[11px] font-mono text-inkMuted">0 / 17 items</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-vellum border border-hairline overflow-hidden">
+              <div id="profile-completion-bar" class="h-full bg-forest transition-all duration-300 rounded-full" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-Tabs -->
+        <div class="border-b border-hairline flex items-center gap-6 overflow-x-auto no-print">
+          <button type="button" id="ptab-details" onclick="switchProfileTab('details')" class="pb-3 text-sm font-bold text-forestDark border-b-2 border-forest transition whitespace-nowrap">
+            Organization Details
+          </button>
+          <button type="button" id="ptab-projects" onclick="switchProfileTab('projects')" class="pb-3 text-sm font-medium text-inkSec hover:text-ink border-b-2 border-transparent transition whitespace-nowrap">
+            Project Information
+          </button>
+          <button type="button" id="ptab-documents" onclick="switchProfileTab('documents')" class="pb-3 text-sm font-medium text-inkSec hover:text-ink border-b-2 border-transparent transition whitespace-nowrap inline-flex items-center gap-1.5">
+            <span>Documents</span>
+            <span id="profile-files-count-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-vellum border border-hairline text-ink">0</span>
+          </button>
+        </div>
+
+        <!-- Sub-Tab 1: Organization Details (9 Fields) -->
+        <div id="ppanel-details" class="page-view">
+          <div class="editorial-card rounded-2xl p-6 sm:p-8">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-5 mb-6 border-b border-hairline">
+              <div>
+                <h2 class="text-xl font-bold text-ink">Basic organization information</h2>
+                <p class="text-xs text-inkMuted mt-0.5">Enter your NGO’s official details.</p>
+              </div>
+              <span id="autosave-status-text" class="text-[11px] font-mono text-forestDark bg-forestTint px-2.5 py-1 rounded border border-forest/20">
+                Auto-save ready
+              </span>
+            </div>
+
+            <form onsubmit="handleSaveOrgProfile(event)" class="space-y-5">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
+                <div>
+                  <label for="f-org-name" class="block text-xs font-semibold text-ink mb-1.5">Organization name <span class="text-forest">*</span></label>
+                  <input id="f-org-name" type="text" oninput="onProfileFieldChange()" placeholder="Enter NGO name" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm" />
+                </div>
+
+                <div>
+                  <label for="f-reg-number" class="block text-xs font-semibold text-ink mb-1.5">Registration number <span class="text-forest">*</span></label>
+                  <input id="f-reg-number" type="text" oninput="onProfileFieldChange()" placeholder="Enter registration number" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm font-mono" />
+                </div>
+
+                <div>
+                  <label for="f-year-est" class="block text-xs font-semibold text-ink mb-1.5">Year of establishment <span class="text-forest">*</span></label>
+                  <input id="f-year-est" type="number" min="1900" max="2026" oninput="onProfileFieldChange()" placeholder="e.g. 2015" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm font-mono" />
+                </div>
+
+                <div>
+                  <label for="f-org-type" class="block text-xs font-semibold text-ink mb-1.5">Organization type <span class="text-forest">*</span></label>
+                  <select id="f-org-type" onchange="onProfileFieldChange()" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm">
+                    <option value="">Select type</option>
+                    <option value="Section 8 Company">Section 8 Non-Profit Company</option>
+                    <option value="Public Charitable Trust">Public Charitable Trust</option>
+                    <option value="Registered Society">Registered Society</option>
+                    <option value="Social Enterprise">Social Enterprise</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="f-email" class="block text-xs font-semibold text-ink mb-1.5">Email address <span class="text-forest">*</span></label>
+                  <input id="f-email" type="email" oninput="onProfileFieldChange()" placeholder="example@ngo.org" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm" />
+                </div>
+
+                <div>
+                  <label for="f-phone" class="block text-xs font-semibold text-ink mb-1.5">Contact number <span class="text-forest">*</span></label>
+                  <input id="f-phone" type="tel" oninput="onProfileFieldChange()" placeholder="+91 XXXXX XXXXX" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm font-mono" />
+                </div>
+
+                <div>
+                  <label for="f-website" class="block text-xs font-semibold text-ink mb-1.5">Website</label>
+                  <input id="f-website" type="url" oninput="onProfileFieldChange()" placeholder="https://www.example.org" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm" />
+                </div>
+
+                <div>
+                  <label for="f-state" class="block text-xs font-semibold text-ink mb-1.5">State <span class="text-forest">*</span></label>
+                  <select id="f-state" onchange="onProfileFieldChange()" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm">
+                    <option value="">Select state</option>
+                    <option value="Telangana">Telangana</option>
+                    <option value="Maharashtra">Maharashtra</option>
+                    <option value="Karnataka">Karnataka</option>
+                    <option value="Tamil Nadu">Tamil Nadu</option>
+                    <option value="Rajasthan">Rajasthan</option>
+                    <option value="Uttar Pradesh">Uttar Pradesh</option>
+                    <option value="Odisha">Odisha</option>
+                  </select>
+                </div>
+
+                <div class="md:col-span-2">
+                  <label for="f-address" class="block text-xs font-semibold text-ink mb-1.5">Registered address <span class="text-forest">*</span></label>
+                  <textarea id="f-address" rows="3" oninput="onProfileFieldChange()" placeholder="Enter complete registered address" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm resize-y"></textarea>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="fillSampleNGOData()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-brassTint hover:bg-brass/35 text-ink border border-brass/50 transition">
+                    ✦ Fill Sample NGO
+                  </button>
+                  <button type="button" onclick="resetWorkspaceData()" class="px-3.5 py-2 rounded-lg text-xs font-medium text-inkSec hover:text-ink bg-vellum hover:bg-parchment border border-hairline transition">
+                    Reset
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="switchProfileTab('projects')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-vellum hover:bg-parchment text-ink border border-hairline transition">
+                    Next: Project Info →
+                  </button>
+                  <button type="submit" class="px-5 py-2 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition">
+                    Save Organization Profile
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Sub-Tab 2: Project Information (5 Fields) -->
+        <div id="ppanel-projects" class="page-view hidden">
+          <div class="editorial-card rounded-2xl p-6 sm:p-8 space-y-5">
+            <div class="pb-5 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xl font-bold text-ink">Project Information</h2>
+                <p class="text-xs text-inkMuted mt-0.5">Define your flagship initiative and measurable outcomes for RAG proposal generation.</p>
+              </div>
+              <span class="text-[11px] font-mono text-inkMuted">5 Completion Fields</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label for="f-proj-title" class="block text-xs font-semibold text-ink mb-1.5">Primary project title <span class="text-forest">*</span></label>
+                <input id="f-proj-title" type="text" oninput="onProfileFieldChange()" placeholder="e.g. Rural STEM & Digital Learning Labs" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm" />
+              </div>
+
+              <div>
+                <label for="f-proj-focus" class="block text-xs font-semibold text-ink mb-1.5">Primary thematic focus <span class="text-forest">*</span></label>
+                <select id="f-proj-focus" onchange="onProfileFieldChange()" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm">
+                  <option value="">Select thematic focus</option>
+                  <option value="Education & Digital Literacy">Education & Digital Literacy</option>
+                  <option value="Healthcare & Nutrition">Healthcare & Nutrition</option>
+                  <option value="Women Livelihoods & SHG">Women Livelihoods & SHG</option>
+                  <option value="Environment & Watershed">Environment & Watershed</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="f-proj-beneficiaries" class="block text-xs font-semibold text-ink mb-1.5">Target annual beneficiaries <span class="text-forest">*</span></label>
+                <input id="f-proj-beneficiaries" type="text" oninput="onProfileFieldChange()" placeholder="e.g. 4,800 rural students" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm" />
+              </div>
+
+              <div>
+                <label for="f-proj-funding" class="block text-xs font-semibold text-ink mb-1.5">Estimated funding requirement</label>
+                <input id="f-proj-funding" type="text" oninput="onProfileFieldChange()" placeholder="e.g. ₹45,00,000" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm font-mono" />
+              </div>
+
+              <div class="md:col-span-2">
+                <label for="f-proj-outcomes" class="block text-xs font-semibold text-ink mb-1.5">Problem statement & measurable outcomes <span class="text-forest">*</span></label>
+                <textarea id="f-proj-outcomes" rows="4" oninput="onProfileFieldChange()" placeholder="Describe grassroots need, intervention model, and target impact KPIs..." class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm resize-y"></textarea>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onclick="switchProfileTab('details')" class="px-4 py-2 rounded-lg text-xs font-medium text-inkSec hover:text-ink bg-vellum border border-hairline transition">
+                ← Back to Details
+              </button>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="switchProfileTab('documents')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-vellum hover:bg-parchment text-ink border border-hairline transition">
+                  Next: Upload Documents →
+                </button>
+                <button type="button" onclick="showToast('Saved Project Brief into workspace state.')" class="px-5 py-2 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition">
+                  Save Project Brief
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-Tab 3: Documents (Attach Sample Statutory Set + Dropzone + 4 Checkboxes + Uploaded Files) -->
+        <div id="ppanel-documents" class="page-view hidden">
+          <div class="editorial-card rounded-2xl p-6 sm:p-8 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-hairline">
+              <div>
+                <h2 class="text-xl font-bold text-ink">Documents & Compliance Vault</h2>
+                <p class="text-xs text-inkMuted mt-0.5">4 compliance checklist items contribute toward your 17-item profile completion score.</p>
+              </div>
+              <button type="button" onclick="attachSampleStatutorySet()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-forestTint hover:bg-forest/20 text-forestDark border border-forest/30 transition">
+                + Attach Sample Statutory Set
+              </button>
+            </div>
+
+            <!-- Dropzone -->
+            <label id="doc-dropzone" for="doc-file-picker"
+              ondragover="event.preventDefault(); this.classList.add('border-forest','bg-forestTint/40')"
+              ondragleave="this.classList.remove('border-forest','bg-forestTint/40')"
+              ondrop="handleDocDrop(event)"
+              class="block border-2 border-dashed border-hairline hover:border-forest rounded-xl p-6 text-center bg-vellum/80 cursor-pointer transition">
+              <input id="doc-file-picker" type="file" multiple accept=".pdf,.doc,.docx,.csv,.xlsx" class="hidden" onchange="handleDocInputChange(event)" />
+              <p class="text-sm font-bold text-ink">Drag & drop files here, or click to browse</p>
+              <p class="text-xs text-inkMuted mt-1">Supports PDF, DOCX, XLSX — indexed automatically for RAG grounding</p>
+            </label>
+
+            <!-- KEY COMPLIANCE CHECKLIST (4 Checkboxes) -->
+            <div class="space-y-2.5">
+              <h3 class="text-[11px] font-mono font-bold uppercase tracking-wider text-inkMuted">
+                KEY COMPLIANCE CHECKLIST
+              </h3>
+              <div id="profile-compliance-checkboxes" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+            </div>
+
+            <!-- UPLOADED FILES List -->
+            <div class="space-y-2.5">
+              <h3 class="text-[11px] font-mono font-bold uppercase tracking-wider text-inkMuted">
+                UPLOADED FILES
+              </h3>
+              <div id="profile-uploaded-files-list" class="divide-y divide-hairline border border-hairline rounded-xl bg-vellum overflow-hidden"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 3: GRANT DISCOVERY (#/grant-discovery)                         -->
+      <!-- =================================================================== -->
+      <section id="page-grant-discovery" class="page-view hidden space-y-6">
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-forest">
+              <span>MODULE 03</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-ink tracking-tight mt-1">
+              Grant Discovery
+            </h1>
+            <p class="text-sm text-inkSec mt-1">
+              Discover high-fit CSR funds and Government grants ranked by semantic eligibility score.
+            </p>
+          </div>
+          <button type="button" onclick="navigateRoute('/ai-proposal-generator')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition self-start">
+            Open AI Proposal Generator →
+          </button>
+        </div>
+
+        <!-- Search & Filter Pills -->
+        <div class="editorial-card rounded-xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <input id="grant-search-input" type="text" oninput="renderGrantDiscovery()" placeholder="Search grants by title, funder, or focus area..." class="editorial-input flex-1 px-3.5 py-2 rounded-lg text-xs" />
+          <div class="flex flex-wrap items-center gap-2">
+           <div class="flex flex-wrap items-center gap-2">
+  <button type="button" data-gfilter="All" onclick="setGrantFilter('All')"
+    class="gfilter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-forest text-cream transition">
+    All
+  </button>
+  <button type="button" data-gfilter="Education" onclick="setGrantFilter('Education')"
+    class="gfilter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-vellum text-ink border border-hairline">
+    Education
+  </button>
+  <button type="button" data-gfilter="Women Empowerment" onclick="setGrantFilter('Women Empowerment')"
+    class="gfilter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-vellum text-ink border border-hairline">
+    Women Empowerment
+  </button>
+  <button type="button" data-gfilter="Environment" onclick="setGrantFilter('Environment')"
+    class="gfilter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-vellum text-ink border border-hairline">
+    Environment
+  </button>
+</div> </div>
+        </div>
+
+        <div id="grant-discovery-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 4: AI PROPOSAL GENERATOR (#/ai-proposal-generator)             -->
+      <!-- =================================================================== -->
+      <section id="page-ai-proposal-generator" class="page-view hidden space-y-6">
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-forest">
+              <span>MODULE 04</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-ink tracking-tight mt-1">
+              AI Proposal Generator
+            </h1>
+            <p class="text-sm text-inkSec mt-1">
+              Draft, refine, and export funder-tailored grant proposals grounded in your NGO’s knowledge base.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 self-start no-print">
+            <button type="button" onclick="exportProposalAsTxt()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-cream hover:bg-vellum text-ink border border-hairline transition">
+              Export .TXT
+            </button>
+            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition">
+              Print / Save PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Left Controls -->
+          <div class="lg:col-span-4 editorial-card rounded-2xl p-5 space-y-4 no-print">
+            <div>
+              <label for="proposal-grant-select" class="block text-[11px] font-mono font-bold uppercase tracking-wider text-inkMuted mb-1.5">
+                Target Grant
+              </label>
+              <select id="proposal-grant-select" onchange="onProposalGrantChange(this.value)" class="editorial-input w-full px-3 py-2.5 rounded-lg text-xs font-semibold"></select>
+            </div>
+
+            <div class="space-y-2">
+              <span class="block text-[11px] font-mono font-bold uppercase tracking-wider text-inkMuted">
+                RAG Document Context
+              </span>
+              <label class="flex items-center gap-2 p-2.5 rounded-lg bg-vellum border border-hairline text-xs cursor-pointer">
+                <input id="rag-ctx-impact" type="checkbox" checked class="accent-forest" />
+                <span>Annual Impact Report</span>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-lg bg-vellum border border-hairline text-xs cursor-pointer">
+                <input id="rag-ctx-statutory" type="checkbox" checked class="accent-forest" />
+                <span>12A/80G &amp; CSR-1</span>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-lg bg-vellum border border-hairline text-xs cursor-pointer">
+                <input id="rag-ctx-brief" type="checkbox" checked class="accent-forest" />
+                <span>Project Brief</span>
+              </label>
+            </div>
+
+            <button type="button" id="generate-draft-btn" onclick="simulateStreamingDraft()" class="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition">
+              ✦ Generate Draft
+            </button>
+          </div>
+
+          <!-- Right Editable Proposal Sections -->
+          <div class="lg:col-span-8 editorial-card rounded-2xl p-6 sm:p-8 space-y-5">
+            <div class="pb-4 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span id="studio-grant-funder" class="text-[11px] font-mono font-bold uppercase tracking-wider text-forest">Infosys Foundation CSR</span>
+                <h2 id="studio-grant-title" class="text-2xl font-bold text-ink mt-0.5">Infosys Foundation STEM &amp; Robotics Labs</h2>
+                <span id="draft-word-count" class="block text-[10px] font-mono text-inkMuted mt-1">Draft length: 0 words</span>
+              </div>
+              <span id="studio-grant-amount" class="text-xs font-mono font-bold px-2.5 py-1 rounded bg-brassTint border border-brass/50 text-ink">₹45,00,000</span>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="draft-exec" class="text-xs font-bold text-forestDark">Executive Summary</label>
+                  <button type="button" onclick="regenerateProposalSection('exec')" class="text-[11px] font-semibold text-forestDark hover:underline no-print">Regenerate</button>
+                </div>
+                <textarea id="draft-exec" rows="9" oninput="updateDraftWordCount()" class="editorial-input w-full p-4 rounded-xl text-sm leading-relaxed"></textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="draft-problem" class="text-xs font-bold text-forestDark">Problem Statement &amp; Need</label>
+                  <button type="button" onclick="regenerateProposalSection('problem')" class="text-[11px] font-semibold text-forestDark hover:underline no-print">Regenerate</button>
+                </div>
+                <textarea id="draft-problem" rows="11" oninput="updateDraftWordCount()" class="editorial-input w-full p-4 rounded-xl text-sm leading-relaxed"></textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="draft-activities" class="text-xs font-bold text-forestDark">Proposed Activities &amp; Timeline</label>
+                  <button type="button" onclick="regenerateProposalSection('activities')" class="text-[11px] font-semibold text-forestDark hover:underline no-print">Regenerate</button>
+                </div>
+                <textarea id="draft-activities" rows="13" oninput="updateDraftWordCount()" class="editorial-input w-full p-4 rounded-xl text-sm leading-relaxed"></textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="draft-budget" class="text-xs font-bold text-forestDark">Budget &amp; Measurable Outcomes</label>
+                  <button type="button" onclick="aiQuantifyAndPolish()" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-brassTint text-ink border border-brass/50 hover:bg-brass/30 no-print">
+                    ✦ AI Quantify &amp; Polish
+                  </button>
+                </div>
+                <textarea id="draft-budget" rows="12" oninput="updateDraftWordCount()" class="editorial-input w-full p-4 rounded-xl text-sm leading-relaxed"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 5: COMPLIANCE CHECKER (#/compliance-checker)                   -->
+      <!-- =================================================================== -->
+      <section id="page-compliance-checker" class="page-view hidden space-y-6">
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-forest">
+              <span>MODULE 05</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-ink tracking-tight mt-1">
+              Compliance Checker
+            </h1>
+            <p class="text-sm text-inkSec mt-1">
+              Audit statutory eligibility, financial governance, and proposal readiness before grant submission.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 self-start">
+            <button type="button" onclick="resetComplianceAudit()" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-vellum hover:bg-parchment text-inkSec hover:text-ink border border-hairline transition">
+              Reset Checklist
+            </button>
+            <button type="button" onclick="verifyAllComplianceAudit()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition">
+              Verify All
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Left Readiness Gauge Card -->
+          <div class="lg:col-span-4 editorial-card rounded-2xl p-6 space-y-4">
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-inkMuted">APPLICATION READINESS</span>
+            <div class="flex items-baseline justify-between">
+              <span id="compliance-readiness-pct" class="text-4xl font-bold text-ink">75%</span>
+              <span id="compliance-readiness-label" class="text-xs font-mono font-semibold text-terracotta">Action Required</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-vellum border border-hairline overflow-hidden">
+              <div id="compliance-readiness-bar" class="h-full bg-forest transition-all duration-300" style="width: 75%;"></div>
+            </div>
+            <p class="text-xs text-inkSec leading-relaxed">
+              Toggle items on the right or click <strong>Jump to Fix</strong> to resolve missing details directly in the corresponding module.
+            </p>
+          </div>
+
+          <!-- Right Categorized Checklist -->
+          <div id="compliance-audit-groups" class="lg:col-span-8 space-y-4"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 6: SETTINGS (#/settings)                                       -->
+      <!-- =================================================================== -->
+      <section id="page-settings" class="page-view hidden space-y-6">
+        <div>
+          <div class="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-forest">
+            <span>PREFERENCES</span>
+          </div>
+          <h1 class="text-3xl sm:text-4xl font-bold text-ink tracking-tight mt-1">
+            Settings
+          </h1>
+          <p class="text-sm text-inkSec mt-1">
+            Configure default AI proposal generation models, tone, currency locale, alerts, and workspace JSON backups.
+          </p>
+        </div>
+
+        <div class="editorial-card rounded-2xl p-6 sm:p-8 space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div>
+              <label for="set-model" class="block text-xs font-semibold text-ink mb-1.5">Default LLM Model</label>
+              <select id="set-model" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm">
+                <option value="gemini-3-flash" selected>Gemini 3 Flash (RAG Fast)</option>
+                <option value="gemini-pro">Gemini Pro (Deep Policy)</option>
+                <option value="claude-sonnet">Claude Sonnet (Narrative)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="set-tone" class="block text-xs font-semibold text-ink mb-1.5">Proposal Tone</label>
+              <select id="set-tone" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm">
+                <option value="csr" selected>Corporate CSR (SROI &amp; Impact)</option>
+                <option value="govt">Government Grant (GFR &amp; DPR)</option>
+                <option value="foundation">Philanthropic Foundation</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="set-locale" class="block text-xs font-semibold text-ink mb-1.5">Currency / Locale</label>
+              <select id="set-locale" class="editorial-input w-full px-3.5 py-2.5 rounded-lg text-sm">
+                <option value="INR (₹) · India" selected>INR (₹) · India</option>
+                <option value="USD ($) · Global">USD ($) · Global</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-hairline">
+            <label class="flex items-center justify-between p-3.5 rounded-xl bg-vellum border border-hairline cursor-pointer">
+              <div>
+                <p class="text-xs font-bold text-ink">Deadline &amp; RFP Alerts</p>
+                <p class="text-[11px] text-inkMuted">Notify 14 days before CSR &amp; Government grant deadlines</p>
+              </div>
+              <input id="set-alert-deadline" type="checkbox" checked onchange="showToast('Updated deadline alert preference.')" class="w-4 h-4 accent-forest" />
+            </label>
+
+            <label class="flex items-center justify-between p-3.5 rounded-xl bg-vellum border border-hairline cursor-pointer">
+              <div>
+                <p class="text-xs font-bold text-ink">Compliance Drift Alerts</p>
+                <p class="text-[11px] text-inkMuted">Warn when certificate expiry or budget cap rules change</p>
+              </div>
+              <input id="set-alert-compliance" type="checkbox" checked onchange="showToast('Updated compliance alert preference.')" class="w-4 h-4 accent-forest" />
+            </label>
+          </div>
+
+          <div class="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="exportWorkspaceJSON()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-vellum hover:bg-parchment text-ink border border-hairline transition">
+                Export Workspace JSON
+              </button>
+              <button type="button" onclick="resetWorkspaceData()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-terracottaTint hover:bg-terracotta/20 text-terracotta border border-terracotta/30 transition">
+                Reset All Data
+              </button>
+            </div>
+            <button type="button" onclick="showToast('Saved workspace settings.')" class="px-5 py-2.5 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition">
+              Save Preferences
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden max-w-sm no-print">
+    <div class="px-4 py-3 rounded-xl bg-ink text-cream border border-brass/60 shadow-lg flex items-center gap-2 text-xs font-medium">
+      <span class="w-2 h-2 rounded-full bg-brass shrink-0"></span>
+      <span id="toast-message">Updated.</span>
+    </div>
+  </div>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. ROUTES & CENTRAL WORKSPACE STATE
+    // -----------------------------------------------------------------------
+    const ROUTES = {
+      '/dashboard': { pageId: 'page-dashboard', label: 'Dashboard' },
+      '/organization-profile': { pageId: 'page-organization-profile', label: 'Organization Profile' },
+      '/grant-discovery': { pageId: 'page-grant-discovery', label: 'Grant Discovery' },
+      '/ai-proposal-generator': { pageId: 'page-ai-proposal-generator', label: 'AI Proposal Generator' },
+      '/compliance-checker': { pageId: 'page-compliance-checker', label: 'Compliance Checker' },
+      '/settings': { pageId: 'page-settings', label: 'Settings' }
+    };
+
+    const SCENARIOS = {
+      stem_csr: {
+        totalGrants: '18 Calls',
+        totalSub: '6 priority matches active →',
+        eligibleCount: '5 Grants',
+        eligibleSub: 'Peak semantic fit: 94% →',
+        pipelineVal: '₹3.20 Cr',
+        pipelineSub: 'Open RAG Proposal Studio →',
+        sourceData: [205, 115],
+        wedges: [
+          { code: '01', name: 'Profile & Docs', title: 'Profile & Statutory Documents', subtitle: '12A, 80G, CSR-1 & annual impact verification', metric: '94%', ratio: 47, saved: '-86% Time', timeCaption: 'Manual dossier prep: 18 hrs vs. GrantPilot RAG: 2.5 hrs', chartType: 'bar', chartTitle: 'Knowledge Vault Completeness (%)', labels: ['12A/80G', 'CSR-1', 'Audits', 'Impact'], values: [100, 100, 92, 84] },
+          { code: '02', name: 'Eligibility Match', title: 'AI Eligibility & Fit Scoring', subtitle: 'Semantic alignment with CSR & Government mandates', metric: '91%', ratio: 45, saved: '-78% Screening', timeCaption: 'RFP screening time: 9 hrs vs. GrantPilot Match: 2 hrs', chartType: 'doughnut', chartTitle: 'Grant Match Tiers (Count)', labels: ['>90% Fit', '80-90% Fit', '<80% Fit'], values: [3, 2, 1] },
+          { code: '03', name: 'CSR & Govt Pool', title: 'CSR & Government Funding Pool', subtitle: 'Active opportunities across Indian corporate & state funds', metric: '₹3.20 Cr', ratio: 42, saved: '6 Active Calls', timeCaption: 'Discovered 6 high-fit grants across 4 thematic sectors', chartType: 'bar', chartTitle: 'Grant Pool by Scheme (₹ Lakhs)', labels: ['Infosys', 'Tata', 'MeitY', 'Mahindra', 'SBI', 'NITI'], values: [45, 65, 50, 55, 40, 65] },
+          { code: '04', name: 'RAG Drafting', title: 'RAG-Grounded Proposal Drafting', subtitle: 'Context-injected sections from NGO filings & reports', metric: '4 Drafts', ratio: 40, saved: '-82% Drafting', timeCaption: 'First-draft time: 14 hrs vs. GrantPilot RAG: 2.5 hrs', chartType: 'line', chartTitle: 'Draft Quality & Citation Score (%)', labels: ['Exec', 'Need', 'Plan', 'Budget'], values: [92, 89, 94, 91] },
+          { code: '05', name: 'Budget & Impact', title: 'Budget Allocation & SROI Impact', subtitle: 'Program spend vs. 10% overhead cap & SROI multiplier', metric: '3.45x', ratio: 44, saved: '7.7% Admin', timeCaption: 'Well within 10% statutory overhead cap with 3.45x SROI', chartType: 'polarArea', chartTitle: 'Program vs. Overhead Ratio', labels: ['Program', 'M&E', 'Admin', 'Contingency'], values: [68, 16, 8, 8] },
+          { code: '06', name: 'Compliance Audit', title: 'Statutory & Budget Compliance Audit', subtitle: 'Pre-submission verification across mandatory filings', metric: '75%', ratio: 38, saved: '2 Blockers', timeCaption: 'Resolve board resolution & beneficiary split in Module 05', chartType: 'radar', chartTitle: 'Compliance Readiness Dimensions', labels: ['12A/80G', 'CSR-1', 'Audit', 'Board Res', 'Budget'], values: [100, 100, 95, 40, 60] },
+          { code: '07', name: 'Grant Award', title: 'Grant Award & Disbursement Track', subtitle: 'Sanction letters, tranche milestones & impact reporting', metric: '₹1.85 Cr', ratio: 36, saved: '3 Tranches', timeCaption: 'Milestone tracking automated across quarterly utilization certificates', chartType: 'bar', chartTitle: 'Projected Tranche Schedule (₹L)', labels: ['Tranche 1', 'Tranche 2', 'Tranche 3'], values: [75, 65, 45] }
+        ]
+      },
+      watershed_govt: {
+        totalGrants: '14 Calls',
+        totalSub: '4 state & central water missions →',
+        eligibleCount: '4 Grants',
+        eligibleSub: 'Peak semantic fit: 92% →',
+        pipelineVal: '₹2.85 Cr',
+        pipelineSub: 'Watershed & solar grants active →',
+        sourceData: [120, 165],
+        wedges: [
+          { code: '01', name: 'Profile & Docs', title: 'Darpan & Hydrological Dossier', subtitle: 'NGO Darpan ID, watershed DPR & field audits', metric: '90%', ratio: 45, saved: '-84% Prep', timeCaption: 'Dossier assembly reduced from 16 hrs to 2.5 hrs', chartType: 'bar', chartTitle: 'Dossier Readiness (%)', labels: ['Darpan', '12A/80G', 'DPR', 'Audits'], values: [95, 100, 82, 83] },
+          { code: '02', name: 'Eligibility Match', title: 'Government Scheme Fit Score', subtitle: 'Alignment with rural water & solar micro-grid norms', metric: '92%', ratio: 46, saved: '92% Fit', timeCaption: 'High match on rural recharge & community governance', chartType: 'doughnut', chartTitle: 'Scheme Fit Distribution', labels: ['High Fit', 'Moderate', 'Review'], values: [4, 1, 1] },
+          { code: '03', name: 'CSR & Govt Pool', title: 'Water & Climate Funding Pool', subtitle: 'Central ministries, NABARD & corporate ESG funds', metric: '₹2.85 Cr', ratio: 41, saved: '4 Active', timeCaption: 'Combined allocation across water & rural infra schemes', chartType: 'bar', chartTitle: 'Allocation by Fund (₹ Lakhs)', labels: ['Tata', 'MeitY', 'NITI', 'Mahindra'], values: [65, 50, 65, 55] },
+          { code: '04', name: 'RAG Drafting', title: 'Technical DPR & Proposal Drafting', subtitle: 'Automated project logframes & beneficiary targets', metric: '3 Drafts', ratio: 39, saved: '-80% Drafting', timeCaption: 'Structured DPR sections generated in minutes', chartType: 'line', chartTitle: 'Section Completeness (%)', labels: ['Exec', 'Need', 'Plan', 'Budget'], values: [90, 93, 88, 86] },
+          { code: '05', name: 'Budget & Impact', title: 'Civil & Solar Capex Breakdown', subtitle: 'Capital works, maintenance & village water committee share', metric: '3.2x', ratio: 43, saved: '7.6% Admin', timeCaption: 'Transparent capex & community O&M reserve', chartType: 'polarArea', chartTitle: 'Capex & O&M Split', labels: ['Works', 'Solar', 'O&M', 'Admin'], values: [46, 30, 16, 8] },
+          { code: '06', name: 'Compliance Audit', title: 'GFR & Statutory Compliance', subtitle: 'Utilization certificates & Panchayat NOC verification', metric: '75%', ratio: 38, saved: '2 Blockers', timeCaption: 'Complete remaining audit items in Compliance Checker', chartType: 'radar', chartTitle: 'Governance Audit Scores', labels: ['Darpan', 'Audit', 'NOC', 'Budget', 'M&E'], values: [95, 90, 50, 70, 70] },
+          { code: '07', name: 'Grant Award', title: 'Tranche Release & Impact Audit', subtitle: 'Milestone verification & seasonal water recharge tracking', metric: '₹1.60 Cr', ratio: 35, saved: '3 Releases', timeCaption: 'Linked to hydrological recharge & beneficiary logs', chartType: 'bar', chartTitle: 'Tranche Plan (₹L)', labels: ['Q1-Q2', 'Q3', 'Q4'], values: [70, 50, 40] }
+        ]
+      },
+      women_livelihood: {
+        totalGrants: '16 Calls',
+        totalSub: '5 women SHG & skilling grants →',
+        eligibleCount: '5 Grants',
+        eligibleSub: 'Peak semantic fit: 95% →',
+        pipelineVal: '₹2.95 Cr',
+        pipelineSub: 'SHG enterprise & skilling pool →',
+        sourceData: [185, 110],
+        wedges: [
+          { code: '01', name: 'Profile & Docs', title: 'SHG Track Record & Certificates', subtitle: 'Women enterprise incubation history & financial records', metric: '95%', ratio: 48, saved: '-85% Prep', timeCaption: 'SHG impact summaries retrieved automatically from vault', chartType: 'bar', chartTitle: 'Evidence Readiness (%)', labels: ['SHG Data', '12A/80G', 'CSR-1', 'Audit'], values: [96, 100, 100, 84] },
+          { code: '02', name: 'Eligibility Match', title: 'Livelihood Grant Fit Score', subtitle: 'Alignment with women enterprise & skilling mandates', metric: '95%', ratio: 47, saved: '95% Fit', timeCaption: 'Strong alignment with rural women income & SHG scale-up', chartType: 'doughnut', chartTitle: 'Match Buckets', labels: ['>90% Fit', '80-90% Fit', 'Other'], values: [3, 2, 1] },
+          { code: '03', name: 'CSR & Govt Pool', title: 'Livelihood & Skilling Pool', subtitle: 'Corporate CSR & skill development grant opportunities', metric: '₹2.95 Cr', ratio: 44, saved: '5 Active', timeCaption: 'High-impact livelihood & vocational grant pipeline', chartType: 'bar', chartTitle: 'Grant Amounts (₹ Lakhs)', labels: ['Mahindra', 'SBI', 'MeitY', 'Tata', 'Infosys'], values: [55, 40, 50, 65, 45] },
+          { code: '04', name: 'RAG Drafting', title: 'Livelihood Proposal Drafting', subtitle: 'Tailored enterprise hubs, training & placement metrics', metric: '5 Drafts', ratio: 42, saved: '-83% Drafting', timeCaption: 'Drafts customized to funder livelihood rubrics', chartType: 'line', chartTitle: 'Draft Readiness (%)', labels: ['Exec', 'Need', 'Plan', 'Budget'], values: [94, 90, 92, 95] },
+          { code: '05', name: 'Budget & Impact', title: 'Enterprise & Placement ROI', subtitle: 'Direct livelihood assets, training & placement ratios', metric: '3.8x', ratio: 46, saved: '7.8% Admin', timeCaption: 'High direct beneficiary asset allocation & SROI', chartType: 'polarArea', chartTitle: 'Livelihood Budget Mix', labels: ['Assets', 'Training', 'Placement', 'Admin'], values: [45, 28, 19, 8] },
+          { code: '06', name: 'Compliance Audit', title: 'Livelihood Compliance Check', subtitle: 'Statutory & beneficiary disaggregation audit', metric: '75%', ratio: 38, saved: '2 Blockers', timeCaption: 'Verify board resolution & disaggregated table', chartType: 'radar', chartTitle: 'Audit Checklist', labels: ['12A/80G', 'CSR-1', 'SHG Log', 'Board', 'Budget'], values: [100, 100, 85, 40, 50] },
+          { code: '07', name: 'Grant Award', title: 'Grant Award & Outcome Track', subtitle: 'Enterprise setup milestones & household income tracking', metric: '₹1.75 Cr', ratio: 37, saved: '3 Phases', timeCaption: 'Tracks SHG enterprise launch & placement outcomes', chartType: 'bar', chartTitle: 'Phased Disbursement (₹L)', labels: ['Phase 1', 'Phase 2', 'Phase 3'], values: [70, 60, 45] }
+        ]
+      }
+    };
+
+    const WEDGE_COLORS = ['#D8C8CE', '#C9D9CF', '#C3D8BA', '#D2DFB8', '#E6DCB5', '#E8C5A8', '#E2BDB3'];
+
+    const appState = {
+      route: '/organization-profile',
+      profileSubtab: 'details',
+      scenarioKey: 'stem_csr',
+      activeWedgeIdx: 0,
+      lockedWedgeIdx: 0,
+      isotypeMode: 'People',
+      autoTourTimer: null,
+      grantFilter: 'All',
+      selectedGrantId: 'infosys-stem',
+      profile: {
+        orgName: '',
+        regNumber: '',
+        yearEstablished: '',
+        orgType: '',
+        email: '',
+        phone: '',
+        website: '',
+        state: '',
+        address: '',
+        projTitle: '',
+        projFocus: '',
+        projBeneficiaries: '',
+        projFunding: '',
+        projOutcomes: '',
+        checks: {
+          c12a80g: false,
+          csr1: false,
+          audit3yr: false,
+          darpan: false
+        }
+      },
+      uploadedFiles: [],
+      grants: [
+        {
+          id: 'infosys-stem',
+          title: 'Infosys Foundation STEM & Robotics Labs',
+          funder: 'Infosys Foundation CSR',
+          category: 'CSR',
+          match: 94,
+          amount: '₹45,00,000',
+          deadline: '15 Dec 2026',
+          whyMatch: 'High semantic fit with rural STEM education, active 12A/80G & CSR-1 credentials, and measurable student learning outcomes.',
+          exec: ' proposes a 12-month rural STEM and robotics program across 25 government schools, reaching 4,800 students with vernacular lab kits and mentor training.',
+          problem: 'Rural government schools lack functional science and robotics labs, limiting experiential learning and STEM career readiness.',
+          activities: '• Months 1–2: School MoUs, baseline testing & lab setup.\n• Months 3–9: Hands-on robotics & coding sessions plus teacher workshops.\n• Months 10–12: District STEM showcase & endline impact evaluation.',
+          budget: '• STEM & Robotics Kits (25 Schools): ₹24,00,000\n• Teacher Training & Manuals: ₹9,50,000\n• Field Mentors & M&E: ₹8,00,000\n• Admin Overhead (7.7%): ₹3,50,000\nTOTAL: ₹45,00,000 | Target SROI: 3.45x'
+        },
+        {
+          id: 'tata-water',
+          title: 'Tata Trusts Rural Water & Sanitation Mission',
+          funder: 'Tata Trusts CSR',
+          category: 'CSR',
+          match: 91,
+          amount: '₹65,00,000',
+          deadline: '22 Dec 2026',
+          whyMatch: 'Strong match with rural water harvesting, community committee governance, and 3-year audited financial track record.',
+          exec: ' proposes rejuvenating 24 village water recharge structures and installing solar purification units across 30 water-stressed rural habitations.',
+          problem: 'Seasonal water scarcity and contamination burden rural women and increase waterborne illness in summer months.',
+          activities: '• Q1: Hydrological mapping & Village Water Committee formation.\n• Q2–Q3: Recharge structure desilting & solar purification installation.\n• Q4: Water quality testing & community handover.',
+          budget: '• Water Recharge Works: ₹31,00,000\n• Solar Purification Units: ₹19,50,000\n• Committee Training & Testing: ₹9,50,000\n• Admin Overhead (7.6%): ₹5,00,000\nTOTAL: ₹65,00,000 | Target SROI: 3.20x'
+        },
+        {
+          id: 'meity-digital',
+          title: 'Digital India Grassroots Literacy Grant',
+          funder: 'Ministry of Electronics & IT (MeitY)',
+          category: 'Government',
+          match: 89,
+          amount: '₹50,00,000',
+          deadline: '28 Dec 2026',
+          whyMatch: 'Aligns with grassroots digital literacy, vernacular e-Governance training, and NGO registration vintage.',
+          exec: ' proposes setting up 12 rural Digital Saksharta Kendras to train 3,600 citizens in digital payments, e-services, and online safety.',
+          problem: 'Limited digital fluency prevents rural households from accessing citizen services, healthcare portals, and digital finance.',
+          activities: '• Months 1–2: Center commissioning & trainer onboarding.\n• Months 3–10: Citizen training cohorts & assessment.\n• Months 11–12: GFR utilization report & outcome audit.',
+          budget: '• Digital Lab Equipment: ₹24,00,000\n• Trainers & Vernacular Content: ₹14,50,000\n• Assessment & MIS: ₹7,50,000\n• Admin Overhead (8.0%): ₹4,00,000\nTOTAL: ₹50,00,000 | Target SROI: 3.10x'
+        },
+        {
+          id: 'mahindra-shg',
+          title: 'Mahindra Rise Women Livelihoods & SHG Scale-Up',
+          funder: 'Mahindra & Mahindra CSR',
+          category: 'CSR',
+          match: 87,
+          amount: '₹55,00,000',
+          deadline: '06 Jan 2027',
+          whyMatch: 'Matches women Self-Help Group livelihood incubation, local value addition, and measurable income uplift.',
+          exec: ' proposes incubating 10 women-led agro-processing and millet enterprises to boost household incomes for 1,500 rural women.',
+          problem: 'Rural women SHGs face barriers in accessing processing equipment, packaging support, and institutional buyers.',
+          activities: '• Q1: SHG enterprise selection & business planning.\n• Q2–Q3: Machinery setup, FSSAI/Udyam support & skill labs.\n• Q4: Market linkage & income impact study.',
+          budget: '• Processing Machinery (10 Units): ₹26,00,000\n• Skilling, FSSAI & Packaging: ₹15,00,000\n• Market Linkage & Field Team: ₹9,50,000\n• Admin Overhead (8.1%): ₹4,50,000\nTOTAL: ₹55,00,000 | Target SROI: 3.80x'
+        },
+        {
+          id: 'sbi-skilling',
+          title: 'SBI Foundation Youth Skilling & Rural Fellowship',
+          funder: 'SBI Foundation CSR',
+          category: 'CSR',
+          match: 83,
+          amount: '₹40,00,000',
+          deadline: '14 Jan 2027',
+          whyMatch: 'Fits youth vocational skilling, placement-linked training models, and CSR-1 compliance.',
+          exec: ' proposes a practical skilling program training 800 rural youth in solar installation, allied health, and financial literacy.',
+          problem: 'Rural youth need job-ready vocational training and employer placement support to secure sustainable livelihoods.',
+          activities: '• Months 1–2: Youth mobilization & lab setup.\n• Months 3–9: Practical training cohorts & industry mentoring.\n• Months 10–12: Placement drives & retention tracking.',
+          budget: '• Lab Toolkits & Materials: ₹16,50,000\n• Trainers & Trainee Support: ₹13,50,000\n• Placement & Tracking: ₹6,80,000\n• Admin Overhead (8.0%): ₹3,20,000\nTOTAL: ₹40,00,000 | Target SROI: 3.05x'
+        },
+        {
+          id: 'niti-maternal',
+          title: 'Aspirational Districts Maternal & Child Health Grant',
+          funder: 'NITI Aayog / Central Scheme',
+          category: 'Government',
+          match: 80,
+          amount: '₹65,00,000',
+          deadline: '24 Jan 2027',
+          whyMatch: 'Aligns with community health outreach, maternal nutrition counseling, and district-level health indicators.',
+          exec: ' proposes deploying 20 mobile maternal & child nutrition outreach units across 50 rural centers serving 5,400 mothers and children.',
+          problem: 'Anemia and undernutrition among mothers and young children require regular screening and nutrition guidance.',
+          activities: '• Q1: Center mapping & health worker orientation.\n• Q2–Q3: Screening camps, counseling & nutrition kits.\n• Q4: Health outcome review & reporting.',
+          budget: '• Screening & Nutrition Kits: ₹32,00,000\n• Health Supervisors & Outreach: ₹19,00,000\n• MIS & Impact Audit: ₹9,00,000\n• Admin Overhead (7.6%): ₹5,00,000\nTOTAL: ₹65,00,000 | Target SROI: 3.30x'
+        }
+      ],
+      complianceAudit: [
+        { id: 'a-12a', group: 'Statutory', title: '12A & 80G Tax Exemption Certificates Active', detail: 'Required for CSR & philanthropic grant eligibility', passed: true, fixRoute: '/organization-profile', fixSubtab: 'documents' },
+        { id: 'a-csr1', group: 'Statutory', title: 'MCA Form CSR-1 Registration Filed', detail: 'Mandatory for corporate CSR funding in India', passed: true, fixRoute: '/organization-profile', fixSubtab: 'documents' },
+        { id: 'a-audit', group: 'Financial', title: '3-Year Audited Financials & Utilization Certificates', detail: 'Verified financial statements & past grant UCs', passed: true, fixRoute: '/organization-profile', fixSubtab: 'documents' },
+        { id: 'a-board', group: 'Financial', title: 'Governing Board Resolution & Signatory Mandate', detail: 'Attach signed resolution authorizing grant application', passed: false, fixRoute: '/organization-profile', fixSubtab: 'details' },
+        { id: 'a-budget', group: 'Proposal Readiness', title: 'Overhead Cap (≤10%) & Measurable KPIs Verified', detail: 'Ensure itemized budget & SROI metrics are complete', passed: false, fixRoute: '/ai-proposal-generator', fixSubtab: null }
+      ]
+    };
+
+    let wedgeChartInstance = null;
+    let sourceChartInstance = null;
+    let matchChartInstance = null;
+
+    // -----------------------------------------------------------------------
+    // 2. HASH ROUTER & NAVIGATION
+    // -----------------------------------------------------------------------
+    function normalizeRoute(rawHash) {
+      const clean = (rawHash || '').replace(/^#/, '').trim();
+      if (!clean || clean === '/') return '/organization-profile';
+      const path = clean.startsWith('/') ? clean : `/${clean}`;
+      return ROUTES[path] ? path : '/organization-profile';
+    }
+
+    function navigateRoute(routePath, syncHash = true) {
+      const route = normalizeRoute(routePath);
+      appState.route = route;
+
+      if (syncHash && window.location.hash !== `#${route}`) {
+        window.location.hash = `#${route}`;
+      }
+
+      const meta = ROUTES[route];
+      document.querySelectorAll('.page-view').forEach(el => {
+        if (el.id.startsWith('page-')) {
+          el.classList.toggle('hidden', el.id !== meta.pageId);
+        }
+      });
+
+      document.querySelectorAll('.sidebar-link').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === route;
+        btn.className = active
+          ? 'sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-semibold bg-forestTint text-forestDark border border-forest/25 transition text-left'
+          : 'sidebar-link w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium text-inkSec hover:text-ink hover:bg-vellum transition text-left';
+      });
+
+      document.getElementById('top-breadcrumb-page').textContent = meta.label;
+      document.getElementById('top-hash-pill').textContent = `#${route}`;
+
+      if (route === '/dashboard') {
+        renderDashboardAll();
+      } else if (route === '/grant-discovery') {
+        renderGrantDiscovery();
+      } else if (route === '/ai-proposal-generator') {
+        renderProposalStudio();
+      } else if (route === '/compliance-checker') {
+        renderComplianceAudit();
+      }
+
+      closeMobileDrawer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    window.addEventListener('hashchange', () => {
+      navigateRoute(window.location.hash, false);
+    });
+
+    function openMobileDrawer() {
+      document.getElementById('left-sidebar').classList.remove('-translate-x-full');
+      document.getElementById('mobile-backdrop').classList.remove('hidden');
+    }
+
+    function closeMobileDrawer() {
+      document.getElementById('left-sidebar').classList.add('-translate-x-full');
+      document.getElementById('mobile-backdrop').classList.add('hidden');
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. PAGE 1: 7-WEDGE HEPTAGONAL WHEEL, ISOTYPES & CHARTS
+    // -----------------------------------------------------------------------
+    function buildHeptagonalWheelSVG() {
+      const layer = document.getElementById('hepta-wedges-layer');
+      const cx = 210, cy = 210;
+      const innerR = 68;
+      const outerR = 192;
+      const n = 7;
+      const stepDeg = 360 / n;
+      const wedges = SCENARIOS[appState.scenarioKey].wedges;
+
+      layer.innerHTML = '';
+
+      wedges.forEach((w, idx) => {
+        // Start from top (-90 deg)
+        const startDeg = -90 + idx * stepDeg + 1.2;
+        const endDeg = -90 + (idx + 1) * stepDeg - 1.2;
+        const midDeg = (startDeg + endDeg) / 2;
+
+        const radStart = (startDeg * Math.PI) / 180;
+        const radEnd = (endDeg * Math.PI) / 180;
+        const radMid = (midDeg * Math.PI) / 180;
+
+        const x1Out = cx + outerR * Math.cos(radStart);
+        const y1Out = cy + outerR * Math.sin(radStart);
+        const x2Out = cx + outerR * Math.cos(radEnd);
+        const y2Out = cy + outerR * Math.sin(radEnd);
+
+        const x2In = cx + innerR * Math.cos(radEnd);
+        const y2In = cy + innerR * Math.sin(radEnd);
+        const x1In = cx + innerR * Math.cos(radStart);
+        const y1In = cy + innerR * Math.sin(radStart);
+
+        const dPath = [
+          `M ${x1In.toFixed(2)} ${y1In.toFixed(2)}`,
+          `L ${x1Out.toFixed(2)} ${y1Out.toFixed(2)}`,
+          `A ${outerR} ${outerR} 0 0 1 ${x2Out.toFixed(2)} ${y2Out.toFixed(2)}`,
+          `L ${x2In.toFixed(2)} ${y2In.toFixed(2)}`,
+          `A ${innerR} ${innerR} 0 0 0 ${x1In.toFixed(2)} ${y1In.toFixed(2)}`,
+          'Z'
+        ].join(' ');
+
+        const iconR = 114;
+        const labelR = 152;
+        const ix = cx + iconR * Math.cos(radMid);
+        const iy = cy + iconR * Math.sin(radMid);
+        const lx = cx + labelR * Math.cos(radMid);
+        const ly = cy + labelR * Math.sin(radMid);
+
+        const isActive = idx === appState.activeWedgeIdx;
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('role', 'button');
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('aria-label', `${w.code} ${w.name}: ${w.metric}`);
+        g.setAttribute('class', `hepta-wedge-group ${isActive ? 'is-active' : ''}`);
+        g.setAttribute('data-wedge-idx', String(idx));
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', dPath);
+        path.setAttribute('fill', WEDGE_COLORS[idx % WEDGE_COLORS.length]);
+        path.setAttribute('class', 'hepta-wedge-shape');
+
+        // Geometric icon glyph per stage
+        const iconGlyph = createStageGlyphSVG(idx, ix, iy);
+
+        // Stage code + short label
+        const codeText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        codeText.setAttribute('x', lx.toFixed(1));
+        codeText.setAttribute('y', (ly - 6).toFixed(1));
+        codeText.setAttribute('text-anchor', 'middle');
+        codeText.setAttribute('font-family', 'JetBrains Mono, monospace');
+        codeText.setAttribute('font-size', '9');
+        codeText.setAttribute('font-weight', '700');
+        codeText.setAttribute('fill', '#141413');
+        codeText.textContent = w.code;
+
+        const nameText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        nameText.setAttribute('x', lx.toFixed(1));
+        nameText.setAttribute('y', (ly + 6).toFixed(1));
+        nameText.setAttribute('text-anchor', 'middle');
+        nameText.setAttribute('font-family', 'Shantell Sans, sans-serif');
+        nameText.setAttribute('font-size', '9.5');
+        nameText.setAttribute('font-weight', '700');
+        nameText.setAttribute('fill', '#141413');
+        nameText.textContent = w.name;
+
+        g.appendChild(path);
+        g.appendChild(iconGlyph);
+        g.appendChild(codeText);
+        g.appendChild(nameText);
+
+        g.addEventListener('mouseenter', () => previewWedge(idx));
+        g.addEventListener('focusin', () => previewWedge(idx));
+        g.addEventListener('click', () => lockWedge(idx));
+        g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            lockWedge(idx);
+          }
+        });
+
+        layer.appendChild(g);
+      });
+
+      // Legend quick pills
+      const legend = document.getElementById('wedge-legend-pills');
+      legend.innerHTML = wedges.map((w, idx) => {
+        const active = idx === appState.activeWedgeIdx;
+        return `<button type="button" onclick="lockWedge(${idx})" class="px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold border transition ${
+          active ? 'bg-forest text-cream border-forest' : 'bg-vellum text-inkSec border-hairline hover:text-ink'
+        }">${w.code} ${w.name}</button>`;
+      }).join('');
+    }
+
+    function createStageGlyphSVG(idx, x, y) {
+      const grp = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      grp.setAttribute('transform', `translate(${(x - 8).toFixed(1)}, ${(y - 8).toFixed(1)})`);
+      grp.setAttribute('stroke', '#141413');
+      grp.setAttribute('stroke-width', '1.8');
+      grp.setAttribute('fill', 'none');
+
+      const shapes = [
+        '<rect x="3" y="2" width="10" height="12" rx="1.5"/><line x1="6" y1="6" x2="10" y2="6"/><line x1="6" y1="9.5" x2="10" y2="9.5"/>',
+        '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2" fill="#141413"/>',
+        '<polygon points="8,2 14,5.5 14,10.5 8,14 2,10.5 2,5.5"/>',
+        '<path d="M4 13L12 3"/><rect x="3" y="10" width="5" height="3"/>',
+        '<circle cx="8" cy="8" r="5"/><path d="M8 3v5l3.5 2"/>',
+        '<path d="M8 2l5 2.2v4.3c0 3.2-2.1 5.5-5 6.5-2.9-1-5-3.3-5-6.5V4.2L8 2z"/>',
+        '<polygon points="8,2.5 9.8,6.2 13.8,6.7 10.9,9.5 11.6,13.5 8,11.6 4.4,13.5 5.1,9.5 2.2,6.7 6.2,6.2"/>'
+      ];
+      grp.innerHTML = shapes[idx % shapes.length];
+      return grp;
+    }
+
+    function previewWedge(idx) {
+      appState.activeWedgeIdx = idx;
+      highlightWedgesInDOM();
+      renderActiveWedgePanel(false);
+    }
+
+    function lockWedge(idx) {
+      appState.activeWedgeIdx = idx;
+      appState.lockedWedgeIdx = idx;
+      highlightWedgesInDOM();
+      renderActiveWedgePanel(true);
+    }
+
+    function highlightWedgesInDOM() {
+      document.querySelectorAll('.hepta-wedge-group').forEach((g, idx) => {
+        g.classList.toggle('is-active', idx === appState.activeWedgeIdx);
+      });
+    }
+
+    function renderActiveWedgePanel(isLocked) {
+      const w = SCENARIOS[appState.scenarioKey].wedges[appState.activeWedgeIdx];
+      const isEffectivelyLocked = isLocked || appState.activeWedgeIdx === appState.lockedWedgeIdx;
+
+      document.getElementById('wheel-active-pill').textContent = `Stage ${w.code} Active`;
+      document.getElementById('hub-stage-code').textContent = `STAGE ${w.code}`;
+      document.getElementById('hub-metric-text').textContent = w.metric;
+      document.getElementById('hub-caption-text').textContent = w.name;
+
+      // Update center hub ring based on ratio (out of 50)
+      const pct = Math.round((w.ratio / 50) * 100);
+      const circumference = 339.29;
+      const offset = circumference - (pct / 100) * circumference;
+      document.getElementById('hub-progress-ring').style.strokeDashoffset = offset.toFixed(1);
+
+      document.getElementById('viz-stage-badge').textContent = `${w.code} ${w.name.toUpperCase()}`;
+      document.getElementById('viz-lock-status').textContent = isEffectivelyLocked ? 'Locked' : 'Previewing';
+      document.getElementById('viz-stage-title').textContent = w.title;
+      document.getElementById('viz-stage-subtitle').textContent = w.subtitle;
+      document.getElementById('viz-primary-metric').textContent = w.metric;
+
+      renderIsotypeGrid50(w.ratio, pct);
+      renderWedgeDynamicChart(w);
+      renderThroughputStrip(w);
+    }
+
+    function setIsotypeMode(mode) {
+      appState.isotypeMode = mode;
+      document.querySelectorAll('.iso-btn').forEach(btn => {
+        const active = btn.getAttribute('data-iso') === mode;
+        btn.className = active
+          ? 'iso-btn px-2 py-1 rounded-md font-bold bg-forest text-cream'
+          : 'iso-btn px-2 py-1 rounded-md text-inkSec hover:text-ink';
+      });
+      const w = SCENARIOS[appState.scenarioKey].wedges[appState.activeWedgeIdx];
+      renderIsotypeGrid50(w.ratio, Math.round((w.ratio / 50) * 100));
+    }
+
+    function getIsotypeSVGMarkup(mode, active) {
+      const fill = active ? '#3E5E3E' : '#DED8C8';
+      if (mode === 'Targets') {
+        return `<svg class="w-3.5 h-3.5 isotype-item" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="${fill}" stroke-width="2"/><circle cx="8" cy="8" r="2.2" fill="${fill}"/></svg>`;
+      }
+      if (mode === 'Shields') {
+        return `<svg class="w-3.5 h-3.5 isotype-item" viewBox="0 0 16 16"><path d="M8 1.5l5 2v4.2c0 3.1-2 5.2-5 6.3-3-1.1-5-3.2-5-6.3V3.5l5-2z" fill="${fill}"/></svg>`;
+      }
+      if (mode === 'Docs') {
+        return `<svg class="w-3.5 h-3.5 isotype-item" viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" rx="1.5" fill="${fill}"/></svg>`;
+      }
+      // Default: People
+      return `<svg class="w-3.5 h-3.5 isotype-item" viewBox="0 0 16 16"><circle cx="8" cy="4.2" r="2.3" fill="${fill}"/><path d="M3.5 13.5c0-2.4 2-4 4.5-4s4.5 1.6 4.5 4" fill="${fill}"/></svg>`;
+    }
+
+    function renderIsotypeGrid50(activeCount, pct) {
+      document.getElementById('isotype-ratio-label').textContent =
+        `${activeCount} of 50 ${appState.isotypeMode.toLowerCase()} units highlighted (${pct}%)`;
+      const grid = document.getElementById('isotype-grid-50');
+      let html = '';
+      for (let i = 0; i < 50; i++) {
+        html += getIsotypeSVGMarkup(appState.isotypeMode, i < activeCount);
+      }
+      grid.innerHTML = html;
+    }
+
+    function renderWedgeDynamicChart(w) {
+      document.getElementById('wedge-chart-title').textContent = w.chartTitle;
+      document.getElementById('wedge-chart-type-tag').textContent = w.chartType;
+
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById('wedge-dynamic-chart');
+      if (!canvas) return;
+      if (wedgeChartInstance) wedgeChartInstance.destroy();
+
+      const palette = ['#3E5E3E', '#C8A96E', '#789878', '#B65A3A', '#9CB39C'];
+      wedgeChartInstance = new Chart(canvas.getContext('2d'), {
+        type: w.chartType,
+        data: {
+          labels: w.labels,
+          datasets: [{
+            label: w.name,
+            data: w.values,
+            backgroundColor: w.chartType === 'line' ? 'rgba(62, 94, 62, 0.16)' : palette.slice(0, w.values.length),
+            borderColor: '#3E5E3E',
+            borderWidth: 2,
+            fill: w.chartType === 'line',
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: w.chartType === 'doughnut' || w.chartType === 'polarArea', position: 'right' }
+          },
+          scales: (w.chartType === 'bar' || w.chartType === 'line') ? {
+            y: { beginAtZero: true, grid: { color: '#DED8C8' } },
+            x: { grid: { display: false } }
+          } : {}
+        }
+      });
+    }
+
+    function renderThroughputStrip(w) {
+      const row = document.getElementById('throughput-icons-row');
+      // 8 fast GrantPilot blocks + 2 manual blocks
+      const blocks = [];
+      for (let i = 0; i < 8; i++) {
+        blocks.push('<span class="inline-block w-4 h-2.5 rounded-xs bg-forest" title="GrantPilot Automated Step"></span>');
+      }
+      for (let j = 0; j < 2; j++) {
+        blocks.push('<span class="inline-block w-4 h-2.5 rounded-xs bg-terracotta/70" title="Manual Review Step"></span>');
+      }
+      row.innerHTML = blocks.join('');
+      document.getElementById('throughput-caption').textContent = w.timeCaption;
+      document.getElementById('throughput-saved-badge').textContent = w.saved;
+    }
+
+    function changeScenario(key) {
+      appState.scenarioKey = key;
+      renderDashboardAll();
+      showToast(`Switched analytics scenario to "${document.getElementById('scenario-select').selectedOptions[0].text}".`);
+    }
+
+    function toggleAutoTour() {
+      const btn = document.getElementById('auto-tour-btn');
+      const label = document.getElementById('auto-tour-label');
+      const dot = document.getElementById('auto-tour-dot');
+
+      if (appState.autoTourTimer) {
+        clearInterval(appState.autoTourTimer);
+        appState.autoTourTimer = null;
+        label.textContent = 'Auto-Tour: Off';
+        dot.className = 'w-2 h-2 rounded-full bg-brass';
+        btn.classList.remove('border-forest', 'bg-forestTint');
+        return;
+      }
+
+      label.textContent = 'Auto-Tour: On';
+      dot.className = 'w-2 h-2 rounded-full bg-forest animate-pulse';
+      btn.classList.add('border-forest', 'bg-forestTint');
+
+      appState.autoTourTimer = setInterval(() => {
+        const nextIdx = (appState.activeWedgeIdx + 1) % 7;
+        lockWedge(nextIdx);
+      }, 2200);
+    }
+
+    function renderDashboardAll() {
+      if (!document.getElementById('kpi-total-grants')) return;
+      const sc = SCENARIOS[appState.scenarioKey];
+      document.getElementById('kpi-total-grants').textContent = sc.totalGrants;
+      document.getElementById('kpi-total-sub').textContent = sc.totalSub;
+      document.getElementById('kpi-eligible-count').textContent = sc.eligibleCount;
+      document.getElementById('kpi-eligible-sub').textContent = sc.eligibleSub;
+      document.getElementById('kpi-pipeline-val').textContent = sc.pipelineVal;
+      document.getElementById('kpi-pipeline-sub').textContent = sc.pipelineSub;
+
+      const compPct = getComplianceScorePct();
+      document.getElementById('kpi-readiness-val').textContent = `${compPct}%`;
+
+      buildHeptagonalWheelSVG();
+      renderActiveWedgePanel(true);
+      renderPipelineOverviewCharts(sc);
+    }
+
+    function renderPipelineOverviewCharts(sc) {
+      if (typeof Chart === 'undefined') return;
+
+      const srcEl = document.getElementById('pipeline-source-chart');
+      if (srcEl) {
+        if (sourceChartInstance) sourceChartInstance.destroy();
+        sourceChartInstance = new Chart(srcEl.getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels: ['Corporate CSR (₹L)', 'Government Schemes (₹L)'],
+            datasets: [{
+              data: sc.sourceData,
+              backgroundColor: ['#3E5E3E', '#C8A96E'],
+              borderColor: '#FAF8F3',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+      }
+
+      const matchEl = document.getElementById('pipeline-match-chart');
+      if (matchEl) {
+        if (matchChartInstance) matchChartInstance.destroy();
+        matchChartInstance = new Chart(matchEl.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: appState.grants.map(g => g.funder.split(' ')[0]),
+            datasets: [{
+              label: 'Match %',
+              data: appState.grants.map(g => g.match),
+              backgroundColor: '#3E5E3E',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { min: 65, max: 100, grid: { color: '#DED8C8' } },
+              y: { grid: { display: false } }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. PAGE 2: ORGANIZATION PROFILE (LIVE 0-100% / 17 ITEMS + SUBTABS)
+    // -----------------------------------------------------------------------
+    function switchProfileTab(tab) {
+      appState.profileSubtab = tab;
+      ['details', 'projects', 'documents'].forEach(key => {
+        document.getElementById(`ppanel-${key}`).classList.toggle('hidden', key !== tab);
+        const btn = document.getElementById(`ptab-${key}`);
+        if (key === tab) {
+          btn.className = 'pb-3 text-sm font-bold text-forestDark border-b-2 border-forest transition whitespace-nowrap inline-flex items-center gap-1.5';
+        } else {
+          btn.className = 'pb-3 text-sm font-medium text-inkSec hover:text-ink border-b-2 border-transparent transition whitespace-nowrap inline-flex items-center gap-1.5';
+        }
+      });
+    }
+
+    function onProfileFieldChange() {
+      const p = appState.profile;
+      p.orgName = document.getElementById('f-org-name').value;
+      p.regNumber = document.getElementById('f-reg-number').value;
+      p.yearEstablished = document.getElementById('f-year-est').value;
+      p.orgType = document.getElementById('f-org-type').value;
+      p.email = document.getElementById('f-email').value;
+      p.phone = document.getElementById('f-phone').value;
+      p.website = document.getElementById('f-website').value;
+      p.state = document.getElementById('f-state').value;
+      p.address = document.getElementById('f-address').value;
+
+      p.projTitle = document.getElementById('f-proj-title').value;
+      p.projFocus = document.getElementById('f-proj-focus').value;
+      p.projBeneficiaries = document.getElementById('f-proj-beneficiaries').value;
+      p.projFunding = document.getElementById('f-proj-funding').value;
+      p.projOutcomes = document.getElementById('f-proj-outcomes').value;
+
+      document.getElementById('autosave-status-text').textContent = 'Synced in workspace';
+      recalculateProfileCompletion();
+    }
+
+    function recalculateProfileCompletion() {
+      // 8 required org details + 5 project fields + 4 compliance checkboxes = 17 items
+      const requiredDetailKeys = ['orgName', 'regNumber', 'yearEstablished', 'orgType', 'email', 'phone', 'state', 'address'];
+      const projectKeys = ['projTitle', 'projFocus', 'projBeneficiaries', 'projFunding', 'projOutcomes'];
+      const checkKeys = ['c12a80g', 'csr1', 'audit3yr', 'darpan'];
+
+      const dCount = requiredDetailKeys.filter(k => String(appState.profile[k] || '').trim().length > 0).length;
+      const pCount = projectKeys.filter(k => String(appState.profile[k] || '').trim().length > 0).length;
+      const cCount = checkKeys.filter(k => Boolean(appState.profile.checks[k])).length;
+
+      const completed = dCount + pCount + cCount;
+      const total = 17;
+      const pct = Math.round((completed / total) * 100);
+
+      document.getElementById('profile-completion-pct').textContent = `${pct}%`;
+      document.getElementById('profile-completion-fraction').textContent = `${completed} / ${total} items`;
+      document.getElementById('profile-completion-bar').style.width = `${pct}%`;
+      document.getElementById('sidebar-profile-pct').textContent = `${pct}%`;
+      const inlineDashPct = document.getElementById('dash-inline-profile-pct');
+      if (inlineDashPct) inlineDashPct.textContent = `${pct}%`;
+
+      const orgDisplay = appState.profile.orgName.trim() || 'Organization Admin';
+      document.getElementById('sidebar-org-sub').textContent = orgDisplay;
+      document.getElementById('account-menu-org').textContent = appState.profile.orgName.trim() || 'Organization not set';
+
+      const badge = document.getElementById('profile-completion-badge');
+      if (pct === 100) {
+        badge.textContent = 'Complete';
+        badge.className = 'text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-forestTint text-forestDark border border-forest/30';
+      } else if (pct > 0) {
+        badge.textContent = 'In Progress';
+        badge.className = 'text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-brassTint text-ink border border-brass/50';
+      } else {
+        badge.textContent = 'Draft';
+        badge.className = 'text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-vellum text-inkMuted border border-hairline';
+      }
+    }
+
+    function handleSaveOrgProfile(e) {
+      e.preventDefault();
+      onProfileFieldChange();
+      showToast(`Saved Organization Profile (${document.getElementById('profile-completion-pct').textContent}).`);
+    }
+
+    function renderProfileDocumentsTab() {
+      const checklistDefs = [
+        { key: 'c12a80g', label: '12A & 80G Tax Exemption Certificates' },
+        { key: 'csr1', label: 'MCA Form CSR-1 Registration Filed' },
+        { key: 'audit3yr', label: '3-Year Audited Financial Statements' },
+        { key: 'darpan', label: 'NGO Darpan Unique ID Active' }
+      ];
+
+      document.getElementById('profile-compliance-checkboxes').innerHTML = checklistDefs.map(item => `
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-vellum border border-hairline text-xs font-semibold text-ink cursor-pointer">
+          <input type="checkbox" ${appState.profile.checks[item.key] ? 'checked' : ''} onchange="toggleProfileCheck('${item.key}', this.checked)" class="w-4 h-4 accent-forest" />
+          <span>${item.label}</span>
+        </label>
+      `).join('');
+
+      document.getElementById('profile-files-count-badge').textContent = String(appState.uploadedFiles.length);
+
+      const fileList = document.getElementById('profile-uploaded-files-list');
+      if (appState.uploadedFiles.length === 0) {
+        fileList.innerHTML = `<div class="p-4 text-xs text-inkMuted text-center">No files attached yet. Click "Attach Sample Statutory Set" or drop files above.</div>`;
+        return;
+      }
+
+      fileList.innerHTML = appState.uploadedFiles.map((f, idx) => `
+        <div class="p-3.5 bg-cream flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-mono font-semibold text-ink truncate">${f.name}</p>
+            <p class="text-[11px] text-inkMuted">${f.sizeLabel}</p>
+          </div>
+          <button type="button" onclick="removeUploadedFile(${idx})" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-terracottaTint text-terracotta border border-terracotta/30 hover:bg-terracotta/20 transition shrink-0">
+            Remove
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function toggleProfileCheck(key, checked) {
+      appState.profile.checks[key] = checked;
+      recalculateProfileCompletion();
+    }
+
+    function attachSampleStatutorySet() {
+      appState.profile.checks = { c12a80g: true, csr1: true, audit3yr: true, darpan: true };
+      const sampleDocs = [
+        { name: '12A_80G_Exemption_Certificate_2026.pdf', sizeLabel: '1.4 MB · Verified PDF' },
+        { name: 'MCA_Form_CSR1_Acknowledgement.pdf', sizeLabel: '680 KB · Verified PDF' },
+        { name: 'Audited_Financial_Statements_FY24_26.pdf', sizeLabel: '3.2 MB · Verified PDF' }
+      ];
+      sampleDocs.forEach(doc => {
+        if (!appState.uploadedFiles.some(existing => existing.name === doc.name)) {
+          appState.uploadedFiles.push(doc);
+        }
+      });
+      renderProfileDocumentsTab();
+      recalculateProfileCompletion();
+      showToast('Attached sample statutory certificates & checked all 4 compliance items.');
+    }
+
+    function handleDocInputChange(e) {
+      addFilesToVault(Array.from(e.target.files || []));
+      e.target.value = '';
+    }
+
+    function handleDocDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('border-forest', 'bg-forestTint/40');
+      addFilesToVault(Array.from(e.dataTransfer.files || []));
+    }
+
+    function addFilesToVault(files) {
+      if (!files.length) return;
+      files.forEach(file => {
+        const kb = Math.max(12, Math.round(file.size / 1024));
+        const sizeLabel = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+        appState.uploadedFiles.unshift({ name: file.name, sizeLabel });
+      });
+      renderProfileDocumentsTab();
+      showToast(`Added ${files.length} file(s) to Organization Profile.`);
+    }
+
+    function removeUploadedFile(idx) {
+      appState.uploadedFiles.splice(idx, 1);
+      renderProfileDocumentsTab();
+      showToast('Removed file from documents vault.');
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. PAGE 3: GRANT DISCOVERY
+    // -----------------------------------------------------------------------
+    function setGrantFilter(filterVal) {
+      appState.grantFilter = filterVal;
+      document.querySelectorAll('.gfilter-pill').forEach(btn => {
+        const active = btn.getAttribute('data-gfilter') === filterVal;
+        btn.className = active
+          ? 'gfilter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-forest text-cream transition'
+          : 'gfilter-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-vellum text-ink border border-hairline hover:bg-parchment transition';
+      });
+      renderGrantDiscovery();
+    }
+
+function renderGrantDiscovery() {
+  const q = (document.getElementById('grant-search-input')?.value || '').toLowerCase();
+
+  const filtered = appState.grants.filter(g => {
+    const searchText = [
+      g.title,
+      g.funder,
+      g.category,
+      g.description,
+      ...(Array.isArray(g.focus_areas) ? g.focus_areas : [])
+    ].join(' ').toLowerCase();
+
+    const matchesQuery = searchText.includes(q);
+    if (!matchesQuery) return false;
+
+    if (appState.grantFilter === 'All') return true;
+
+    return (g.category || '').toLowerCase() ===
+      appState.grantFilter.toLowerCase();
+  });
+
+  const grid = document.getElementById('grant-discovery-grid');
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-full text-center py-12">
+        <p class="text-inkMuted text-sm">
+          No grants found in this category.
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(g => `
+    <div class="editorial-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-forestTint text-forestDark border border-forest/20">
+            ${g.match != null ? `${g.match}% Match` : 'Grant'}
+          </span>
+          <span class="text-xs font-mono font-bold text-ink">
+            ${g.amount || 'Amount not specified'}
+          </span>
+        </div>
+
+        <h3 class="text-lg font-bold text-ink">${g.title}</h3>
+
+        <p class="text-xs text-inkMuted">
+          ${g.funder} ·
+          <span class="font-mono">${g.category}</span>
+          · Due <span class="font-mono">${g.deadline || 'Not specified'}</span>
+        </p>
+
+        ${g.match != null ? `
+          <div class="w-full h-2 rounded-full bg-vellum border border-hairline overflow-hidden">
+            <div class="h-full bg-forest rounded-full" style="width: ${g.match}%;"></div>
+          </div>
+        ` : ''}
+
+        <details class="bg-vellum rounded-lg border border-hairline p-2.5 text-xs">
+          <summary class="font-semibold text-forestDark cursor-pointer select-none">
+            Grant Details
+          </summary>
+          <p class="text-inkSec mt-1.5 leading-relaxed">
+            ${g.description || g.whyMatch || 'No additional details available.'}
+          </p>
+        </details>
+      </div>
+
+      <div class="pt-3 border-t border-hairline flex justify-end">
+        <button
+          type="button"
+          onclick="selectGrantAndOpenGenerator('${g.id}')"
+          class="px-4 py-2 rounded-lg text-xs font-semibold bg-forest hover:bg-forestDark text-cream transition">
+          Generate Tailored Proposal →
+        </button>
+      </div>
+    </div>
+  `).join('');
+    }
+
+    function selectGrantAndOpenGenerator(grantId) {
+      appState.selectedGrantId = grantId;
+      navigateRoute('/ai-proposal-generator');
+      showToast('Loaded grant into AI Proposal Generator.');
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. PAGE 4: AI PROPOSAL GENERATOR
+    // -----------------------------------------------------------------------
+    function renderProposalStudio() {
+      const sel = document.getElementById('proposal-grant-select');
+      sel.innerHTML = appState.grants.map(g => `
+        <option value="${g.id}" ${g.id === appState.selectedGrantId ? 'selected' : ''}>${g.title} (${g.amount})</option>
+      `).join('');
+
+      const grant = appState.grants.find(g => g.id === appState.selectedGrantId) || appState.grants[0];
+      const ngoPrefix = appState.profile.orgName.trim() || 'Deccan Rural Care & Learning Trust';
+
+      document.getElementById('studio-grant-funder').textContent = grant.funder;
+      document.getElementById('studio-grant-title').textContent = grant.title;
+      document.getElementById('studio-grant-amount').textContent = grant.amount;
+
+      const context = getProposalContext();
+      document.getElementById('draft-exec').value = buildExecutiveDraft(grant, context, getProposalSources());
+      document.getElementById('draft-problem').value = buildProblemDraft(grant, context);
+      document.getElementById('draft-activities').value = buildActivitiesDraft(grant, context);
+      document.getElementById('draft-budget').value = buildBudgetDraft(grant, context);
+      updateDraftWordCount();
+    }
+
+    function onProposalGrantChange(grantId) {
+      appState.selectedGrantId = grantId;
+      renderProposalStudio();
+    }
+
+    function getProposalContext() {
+      const p = appState.profile;
+      return {
+        ngo: p.orgName.trim() || 'Deccan Rural Care & Learning Trust',
+        location: p.state.trim() || 'Telangana',
+        orgType: p.orgType.trim() || 'Public Charitable Trust',
+        projectTitle: p.projTitle.trim() || '',
+        beneficiaries: p.projBeneficiaries.trim() || '',
+        focus: p.projFocus.trim() || '',
+        outcomes: p.projOutcomes.trim() || ''
+      };
+    }
+
+    function getProposalSources() {
+      const sources = [];
+      if (document.getElementById('rag-ctx-impact').checked) sources.push('Annual Impact Report');
+      if (document.getElementById('rag-ctx-statutory').checked) sources.push('12A, 80G and CSR-1 records');
+      if (document.getElementById('rag-ctx-brief').checked) sources.push('Project Brief and beneficiary plan');
+      return sources;
+    }
+
+    function buildExecutiveDraft(grant, context, sources) {
+      const tone = document.getElementById('set-tone').value;
+      const toneLine = tone === 'govt'
+        ? 'The intervention is designed for transparent public-value delivery, measurable physical outputs, statutory compliance, and auditable financial utilization.'
+        : tone === 'foundation'
+          ? 'The initiative combines disciplined implementation with dignified, community-led development and a clear commitment to lasting social impact.'
+          : 'The initiative is expected to generate strong Social Return on Investment (SROI), measurable outcomes, and transparent accountability to funders and beneficiaries.';
+
+      return [
+        'A. ORGANIZATION AND PROJECT OVERVIEW',
+        `${context.ngo}, a ${context.orgType} working in ${context.location}, seeks support from ${grant.funder} for the proposed 12-month initiative titled "${grant.title}". The organization will use its institutional systems, field teams, community networks, and existing statutory credentials to deliver ${grant.title} as a high-quality, evidence-based intervention.`,
+        '',
+        'B. PURPOSE AND RESPONSE',
+        `${context.ngo}${grant.exec}`,
+        `${grant.problem}`,
+        '',
+        'C. STRATEGIC RELEVANCE',
+        `The proposal directly addresses ${context.focus || 'a clearly documented rural development priority'} and is aligned with ${grant.funder}'s grant objectives. ${toneLine} Implementation will follow documented milestones, approved expenditure categories, and a disaggregated beneficiary register.`,
+        '',
+        'D. EXPECTED VALUE',
+        `${context.beneficiaries ? `The identified target group comprises ${context.beneficiaries}. ` : ''}${context.outcomes ? `Key intended outcomes include ${context.outcomes}. ` : `The project will report quantified reach, completion, quality, and post-intervention outcomes.`} Performance will be tracked through monthly MIS reviews, baseline and endline assessments, field verification, and beneficiary feedback.`,
+        '',
+        'E. REQUEST',
+        `${context.ngo} respectfully requests a grant of ${grant.amount} for implementation of this proposal. The funding will be governed through approved work plans, itemized procurement, monthly variance review, documentation retention, and statutory reporting. RAG-grounded source context used in this draft: ${sources.join(', ') || 'General NGO profile'}.`,
+        '',
+        'F. ACCOUNTABILITY COMMITMENT',
+        'The organization will maintain role clarity across program, finance, safeguarding, procurement, monitoring, and management teams. Relevant approvals, quotations, attendance records, utilization evidence, photographs, and outcome verification records will be preserved for audit and funder review.'
+      ].join('\n');
+    }
+
+    function buildProblemDraft(grant, context) {
+      return [
+        '1. CONTEXT AND CURRENT CHALLENGE',
+        `${grant.problem}`,
+        `This challenge is more acute because affected households, institutions, and service providers often face interconnected limitations in resources, access, awareness, and institutional support. Without a structured intervention, these barriers may continue to reduce participation, service quality, and long-term outcomes in ${context.location}.`,
+        '',
+        '2. EVIDENCE AND BASELINE NEED',
+        `${context.projectTitle ? `The planned project, "${context.projectTitle}", is based on the identified need for a coordinated field response. ` : ''}Baseline findings will be established before project activities begin through a beneficiary census, service-user consultation, geospatial or facility mapping, and a review of available institutional records. The baseline will document reach, existing capability, access barriers, and relevant quality gaps.`,
+        '',
+        '3. AFFECTED POPULATION',
+        `${context.beneficiaries || 'The intervention will prioritize underserved and vulnerable rural communities, with special attention to low-income households and women and girls where relevant.'} Participant selection will use transparent, documented inclusion criteria. Vulnerability, gender, age, geography, disability, and prior access to services will be recorded wherever applicable.`,
+        '',
+        '4. CONTRIBUTING FACTORS',
+        '• Unequal access to infrastructure, professional support, and quality services.',
+        '• Limited beneficiary awareness of available entitlements and effective practices.',
+        '• Weak institutional processes for outreach, referral, monitoring, and follow-up.',
+        '• Seasonal livelihood pressures that reduce consistent participation.',
+        '• Inadequate localized evidence for timely decisions and accountable reporting.',
+        '',
+        '5. CONSEQUENCES OF INACTION',
+        'Continued underinvestment will likely produce recurring service gaps, lower beneficiary participation, preventable economic or health burdens, and limited institutional capacity. An immediate, time-bound intervention is therefore necessary to establish a practical model that can be measured, improved, and sustained.',
+        '',
+        '6. JUSTIFICATION FOR THIS PROJECT',
+        `${grant.whyMatch}`,
+        'The proposed approach is justified because it links direct service delivery with community participation, institutional strengthening, documented outputs, and outcome measurement. It also enables the funder to review transparent milestones and financial evidence at defined reporting intervals.'
+      ].join('\n');
+    }
+
+    function buildActivitiesDraft(grant, context) {
+      return [
+        'IMPLEMENTATION APPROACH',
+        `Implementation will be delivered through a phased, community-informed model led by ${context.ngo}. Responsibilities will be assigned to a Project Lead, Field Coordinator, Finance Lead, M&E Officer, and where appropriate, partner institutions or technical mentors. Regular coordination will ensure that targets, quality standards, budgets, risks, and safeguarding requirements remain aligned.`,
+        '',
+        `${grant.activities}`,
+        '',
+        'DETAILED MONTH-BY-MONTH WORKPLAN',
+        'Month 1 — Mobilisation and Baseline:',
+        '• Finalise target locations, participant lists, roles, protocols, and implementation calendar.',
+        '• Conduct baseline surveys, consent documentation, facility assessments, and risk screening.',
+        '• Formalize MoUs, school or community partnerships, and reporting workflows.',
+        '',
+        'Month 2 — Readiness and Capacity Building:',
+        '• Complete field procurement and verification against approved specifications.',
+        '• Orient staff, community committees, instructors, mentors, and implementation partners.',
+        '• Activate MIS registers, attendance systems, referral pathways, and safeguarding controls.',
+        '',
+        'Months 3–6 — Core Programme Delivery:',
+        '• Initiate direct beneficiary activities in priority locations.',
+        '• Conduct scheduled training, demonstrations, outreach, or service delivery sessions.',
+        '• Review monthly attendance, quality, cost, and beneficiary feedback with corrective actions.',
+        '',
+        'Months 7–9 — Scale-Up and Quality Assurance:',
+        '• Extend delivery to remaining approved locations and participant cohorts.',
+        '• Conduct process observations and periodic learning reviews.',
+        '• Identify underperforming components and implement documented improvement plans.',
+        '',
+        'Months 10–11 — Consolidation and Sustainability:',
+        '• Complete remaining activities and verify participant completion and output quality.',
+        '• Transfer routine operations, maintenance, and follow-up responsibilities to local institutions.',
+        '• Undertake midcourse or pre-endline outcome assessment.',
+        '',
+        'Month 12 — Evaluation and Closure:',
+        '• Complete endline data collection and disaggregate results.',
+        '• Conduct financial and document reconciliation and an independent or internal compliance review.',
+        '• Convene learning sessions, prepare final reports, and archive all evidence.',
+        '',
+        'GOVERNANCE AND QUALITY CONTROL',
+        'A monthly implementation review will compare physical and financial progress against approved plans. Deviations above the agreed tolerance level will be documented, approved, and reported to the funder in accordance with grant terms. Grievance, safeguarding, child protection, and data privacy protocols will apply throughout delivery.'
+      ].join('\n');
+    }
+
+    function buildBudgetDraft(grant, context) {
+      return [
+        '1. REQUESTED PROJECT BUDGET',
+        grant.budget,
+        '',
+        '2. BUDGET GOVERNANCE',
+        'Expenditure will be authorized under approved project categories and supported by itemized quotations, purchase orders, invoices, proof of receipt, attendance or service records, bank evidence, and relevant statutory documentation. Variations will be recorded through a documented approval process before reallocation.',
+        '',
+        '3. CORE COST ASSUMPTIONS',
+        '• Equipment and training costs reflect approved quantities and market-appropriate estimates.',
+        '• Field operations are planned according to the implementation calendar and verified locations.',
+        '• Monitoring, reporting, and audit costs are necessary to maintain evidence quality.',
+        '• Administrative costs remain within the stated overhead cap and support, rather than replace, direct programme delivery.',
+        '',
+        '4. MONITORING, EVALUATION, AND LEARNING',
+        'A baseline, monthly MIS, process review, and endline assessment will be used to measure outputs and outcomes. The key indicator framework will include:',
+        '• Total direct and indirect beneficiaries reached.',
+        '• Completion and quality rates across priority activities.',
+        '• Participant knowledge, skill, access, or service-quality improvement.',
+        '• Timeliness of milestones and expenditure utilization.',
+        '• Beneficiary satisfaction, complaints, and corrective action closure.',
+        '• Long-term adoption, institutional ownership, and post-project sustainability.',
+        '',
+        '5. QUANTIFIED OUTCOME TARGETS',
+        context.beneficiaries ? `• Beneficiary target: ${context.beneficiaries}.` : '• Beneficiary target: as confirmed in the approved baseline and participant register.',
+        '• Programme completion target: at least 85% of enrolled participants completing required activities.',
+        '• Outcome target: at least 75% of sampled endline participants demonstrating the project-defined improvement.',
+        '• Quality target: at least 90% of sampled output and expenditure evidence meeting internal verification standards.',
+        '• Inclusion target: beneficiary reporting will be disaggregated by gender and, where relevant, age, disability, and location.',
+        '',
+        '6. SUSTAINABILITY AND SCALE',
+        'Sustainability will be strengthened through local ownership, handover plans, staff and partner training, maintenance arrangements, community committees, accessible tools or protocols, and incorporation of successful practices into existing institutional systems. High-performing components may be considered for phased replication after the funder’s approval and independent outcome review.',
+        '',
+        '7. RISK MANAGEMENT',
+        '• Operational delay: maintain a fortnightly implementation tracker and pre-approved recovery actions.',
+        '• Budget variance: use monthly variance reports and prevent unapproved reallocation.',
+        '• Low participation: introduce local mobilisers, flexible schedules, and community feedback.',
+        '• Safeguarding concern: activate documented incident reporting and escalation procedures.',
+        '• Weak evidence: conduct source verification and document quality checks before submission.'
+      ].join('\n');
+    }
+
+    function updateDraftWordCount() {
+      const ids = ['draft-exec', 'draft-problem', 'draft-activities', 'draft-budget'];
+      const text = ids.map(id => document.getElementById(id).value).join(' ');
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const el = document.getElementById('draft-word-count');
+      if (el) el.textContent = `Draft length: ${words.toLocaleString()} words`;
+    }
+
+    function simulateStreamingDraft() {
+      const btn = document.getElementById('generate-draft-btn');
+      const grant = appState.grants.find(g => g.id === appState.selectedGrantId) || appState.grants[0];
+      const context = getProposalContext();
+      const sources = getProposalSources();
+      const sections = [
+        ['draft-exec', buildExecutiveDraft(grant, context, sources)],
+        ['draft-problem', buildProblemDraft(grant, context)],
+        ['draft-activities', buildActivitiesDraft(grant, context)],
+        ['draft-budget', buildBudgetDraft(grant, context)]
+      ];
+      sections.forEach(([id]) => document.getElementById(id).value = '');
+      btn.disabled = true;
+
+      let sectionIndex = 0;
+      let pos = 0;
+      const streamNext = () => {
+        if (sectionIndex >= sections.length) {
+          btn.disabled = false;
+          updateDraftWordCount();
+          showToast('Generated a complete, structured RAG-grounded draft.');
+          return;
+        }
+        const [id, text] = sections[sectionIndex];
+        const target = document.getElementById(id);
+        target.value += text.slice(pos, pos + 8);
+        pos += 8;
+        updateDraftWordCount();
+        if (pos >= text.length) {
+          sectionIndex += 1;
+          pos = 0;
+        }
+        setTimeout(streamNext, 8);
+      };
+      streamNext();
+    }
+
+    function regenerateProposalSection(sec) {
+      const grant = appState.grants.find(g => g.id === appState.selectedGrantId) || appState.grants[0];
+      const context = getProposalContext();
+      if (sec === 'exec') {
+        document.getElementById('draft-exec').value = buildExecutiveDraft(grant, context, getProposalSources());
+      } else if (sec === 'problem') {
+        document.getElementById('draft-problem').value = buildProblemDraft(grant, context);
+      } else if (sec === 'activities') {
+        document.getElementById('draft-activities').value = buildActivitiesDraft(grant, context);
+      }
+      updateDraftWordCount();
+      showToast(`Regenerated ${sec} section.`);
+    }
+
+    function aiQuantifyAndPolish() {
+      const bEl = document.getElementById('draft-budget');
+      const grant = appState.grants.find(g => g.id === appState.selectedGrantId) || appState.grants[0];
+      bEl.value = buildBudgetDraft(grant, getProposalContext());
+      updateDraftWordCount();
+      showToast('Polished budget, outcomes, safeguards, and sustainability sections.');
+    }
+
+    function exportProposalAsTxt() {
+      const grant = appState.grants.find(g => g.id === appState.selectedGrantId) || appState.grants[0];
+      const context = getProposalContext();
+      const sources = getProposalSources();
+      const txt = [
+        'GRANT PROPOSAL',
+        '='.repeat(72),
+        `Project Title: ${grant.title}`,
+        `Applicant Organization: ${context.ngo}`,
+        `Organization Type: ${context.orgType}`,
+        `Primary State: ${context.location}`,
+        `Target Funder: ${grant.funder}`,
+        `Requested Amount: ${grant.amount}`,
+        `Generated: ${new Date().toLocaleDateString('en-IN')}`,
+        `RAG Grounding Context: ${sources.join(', ') || 'General NGO profile'}`,
+        '',
+        '-'.repeat(72),
+        'EXECUTIVE SUMMARY',
+        '-'.repeat(72),
+        document.getElementById('draft-exec').value,
+        '',
+        '-'.repeat(72),
+        'PROBLEM STATEMENT AND NEED',
+        '-'.repeat(72),
+        document.getElementById('draft-problem').value,
+        '',
+        '-'.repeat(72),
+        'PROPOSED ACTIVITIES AND IMPLEMENTATION TIMELINE',
+        '-'.repeat(72),
+        document.getElementById('draft-activities').value,
+        '',
+        '-'.repeat(72),
+        'BUDGET, OUTCOME FRAMEWORK, SUSTAINABILITY AND RISK',
+        '-'.repeat(72),
+        document.getElementById('draft-budget').value,
+        '',
+        '='.repeat(72),
+        'End of Proposal',
+        '='.repeat(72)
+      ].join('\n');
+
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${grant.id}-proposal.txt`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      showToast('Exported proposal as .TXT');
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. PAGE 5: COMPLIANCE CHECKER
+    // -----------------------------------------------------------------------
+    function getComplianceScorePct() {
+      const passed = appState.complianceAudit.filter(i => i.passed).length;
+      return Math.round((passed / appState.complianceAudit.length) * 100);
+    }
+
+    function renderComplianceAudit() {
+      const pct = getComplianceScorePct();
+      document.getElementById('compliance-readiness-pct').textContent = `${pct}%`;
+      document.getElementById('compliance-readiness-bar').style.width = `${pct}%`;
+      document.getElementById('sidebar-compliance-pct').textContent = `${pct}%`;
+
+      const statusLbl = document.getElementById('compliance-readiness-label');
+      if (pct === 100) {
+        statusLbl.textContent = 'Submission Ready';
+        statusLbl.className = 'text-xs font-mono font-bold text-forestDark';
+      } else {
+        statusLbl.textContent = 'Action Required';
+        statusLbl.className = 'text-xs font-mono font-bold text-terracotta';
+      }
+
+      const groups = ['Statutory', 'Financial', 'Proposal Readiness'];
+      document.getElementById('compliance-audit-groups').innerHTML = groups.map(grp => {
+        const items = appState.complianceAudit.filter(i => i.group === grp);
+        return `
+          <div class="editorial-card rounded-2xl p-5 space-y-3">
+            <h3 class="text-base font-bold text-ink pb-2 border-b border-hairline">${grp}</h3>
+            <div class="space-y-2.5">
+              ${items.map(it => `
+                <div class="p-3.5 rounded-xl border ${it.passed ? 'bg-vellum border-hairline' : 'bg-terracottaTint/70 border-terracotta/40'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <label class="flex items-start gap-2.5 cursor-pointer">
+                    <input type="checkbox" ${it.passed ? 'checked' : ''} onchange="toggleAuditItem('${it.id}', this.checked)" class="mt-0.5 w-4 h-4 accent-forest" />
+                    <div>
+                      <p class="text-xs font-bold text-ink">${it.title}</p>
+                      <p class="text-[11px] text-inkMuted mt-0.5">${it.detail}</p>
+                    </div>
+                  </label>
+                  <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                    ${!it.passed ? `<button type="button" onclick="jumpToFix('${it.fixRoute}', ${it.fixSubtab ? `'${it.fixSubtab}'` : 'null'})" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cream hover:bg-white text-ink border border-hairline transition">Jump to Fix</button>` : ''}
+                    <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded ${it.passed ? 'bg-forestTint text-forestDark' : 'bg-terracotta/15 text-terracotta'}">${it.passed ? 'Verified' : 'Pending'}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function toggleAuditItem(id, checked) {
+      const item = appState.complianceAudit.find(i => i.id === id);
+      if (!item) return;
+
+      const previousValue = item.passed;
+      item.passed = checked;
+      renderComplianceAudit();
+
+      if (window.grantpilotCompliance) {
+        const saved = await window.grantpilotCompliance.saveCheck(item);
+        if (!saved) {
+          item.passed = previousValue;
+          renderComplianceAudit();
+        }
+      }
+    }
+
+    function jumpToFix(route, subtab) {
+      navigateRoute(route);
+      if (subtab && route === '/organization-profile') {
+        switchProfileTab(subtab);
+      }
+      showToast('Navigated to item editor.');
+    }
+
+    async function verifyAllComplianceAudit() {
+      const previous = appState.complianceAudit.map(i => i.passed);
+      appState.complianceAudit.forEach(i => { i.passed = true; });
+      renderComplianceAudit();
+
+      if (window.grantpilotCompliance) {
+        const saved = await window.grantpilotCompliance.saveChecks(appState.complianceAudit);
+        if (!saved) {
+          appState.complianceAudit.forEach((item, index) => { item.passed = previous[index]; });
+          renderComplianceAudit();
+          return;
+        }
+      }
+      showToast('All compliance items verified (100% ready) and saved.');
+    }
+
+    async function resetComplianceAudit() {
+      const previous = appState.complianceAudit.map(i => i.passed);
+      appState.complianceAudit.forEach(i => { i.passed = false; });
+      renderComplianceAudit();
+
+      if (window.grantpilotCompliance) {
+        const saved = await window.grantpilotCompliance.saveChecks(appState.complianceAudit);
+        if (!saved) {
+          appState.complianceAudit.forEach((item, index) => { item.passed = previous[index]; });
+          renderComplianceAudit();
+          return;
+        }
+      }
+      showToast('Checklist reset to 0%. All five pending statuses saved.');
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. SAMPLE DATA FILL, GLOBAL RESET & JSON EXPORT
+    // -----------------------------------------------------------------------
+    function fillSampleNGOData() {
+      document.getElementById('f-org-name').value = 'Deccan Rural Care & Learning Trust';
+      document.getElementById('f-reg-number').value = 'TS/2016/0109482';
+      document.getElementById('f-year-est').value = '2016';
+      document.getElementById('f-org-type').value = 'Public Charitable Trust';
+      document.getElementById('f-email').value = 'grants@deccanruralcare.org';
+      document.getElementById('f-phone').value = '+91 98490 22410';
+      document.getElementById('f-website').value = 'https://www.deccanruralcare.org';
+      document.getElementById('f-state').value = 'Telangana';
+      document.getElementById('f-address').value = 'Plot 42, Road No. 4, Banjara Hills, Hyderabad, Telangana 500034';
+
+      document.getElementById('f-proj-title').value = 'Rural STEM & Digital Learning Labs';
+      document.getElementById('f-proj-focus').value = 'Education & Digital Literacy';
+      document.getElementById('f-proj-beneficiaries').value = '4,800 rural students across 25 schools';
+      document.getElementById('f-proj-funding').value = '₹45,00,000';
+      document.getElementById('f-proj-outcomes').value = 'Establish solar-backed STEM labs, train 75 government teachers, and achieve 35% higher STEM scores with a 3.45x SROI.';
+
+      appState.profile.checks = { c12a80g: true, csr1: true, audit3yr: true, darpan: true };
+      if (appState.uploadedFiles.length === 0) {
+        appState.uploadedFiles.push({ name: '12A_80G_CSR1_Bundle.pdf', sizeLabel: '1.8 MB · Sample Statutory Set' });
+      }
+
+      updateInitialsFromOrg('Deccan Rural Care & Learning Trust');
+      onProfileFieldChange();
+      renderProfileDocumentsTab();
+      if (appState.route === '/ai-proposal-generator') renderProposalStudio();
+      showToast('Filled sample NGO profile, project brief & statutory checks.');
+    }
+
+    function resetWorkspaceData() {
+      ['f-org-name', 'f-reg-number', 'f-year-est', 'f-org-type', 'f-email', 'f-phone', 'f-website', 'f-state', 'f-address',
+       'f-proj-title', 'f-proj-focus', 'f-proj-beneficiaries', 'f-proj-funding', 'f-proj-outcomes']
+        .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+
+      appState.profile.checks = { c12a80g: false, csr1: false, audit3yr: false, darpan: false };
+      appState.uploadedFiles = [];
+      appState.complianceAudit.forEach((c, i) => { c.passed = i < 3; });
+
+      updateInitialsFromOrg('NGO Admin');
+      onProfileFieldChange();
+      renderProfileDocumentsTab();
+      if (appState.route === '/compliance-checker') renderComplianceAudit();
+      if (appState.route === '/ai-proposal-generator') renderProposalStudio();
+      showToast('Reset workspace data.');
+    }
+
+    function updateInitialsFromOrg(nameStr) {
+      const cleaned = (nameStr || 'NGO Admin').trim();
+      const words = cleaned.split(/\s+/).filter(Boolean);
+      const initials = words.length >= 2
+        ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+        : cleaned.slice(0, 2).toUpperCase() || 'NG';
+      document.getElementById('sidebar-avatar').textContent = initials;
+      document.getElementById('top-avatar-initials').textContent = initials;
+      document.getElementById('sidebar-admin-name').textContent = cleaned;
+      document.getElementById('account-menu-name').textContent = cleaned;
+      document.getElementById('account-menu-org').textContent = appState.profile.orgName.trim() || 'Organization not set';
+    }
+
+    function exportWorkspaceJSON() {
+      const snapshot = {
+        exportedAt: new Date().toISOString(),
+        scenario: appState.scenarioKey,
+        profile: appState.profile,
+        uploadedFiles: appState.uploadedFiles,
+        selectedGrantId: appState.selectedGrantId,
+        complianceAudit: appState.complianceAudit,
+        settings: {
+          model: document.getElementById('set-model').value,
+          tone: document.getElementById('set-tone').value,
+          locale: document.getElementById('set-locale').value
+        }
+      };
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'grantpilot-workspace.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      showToast('Exported workspace state to grantpilot-workspace.json');
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. TOAST & INITIALIZATION
+    // -----------------------------------------------------------------------
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-message').textContent = msg;
+      box.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => box.classList.add('hidden'), 2800);
+    }
+
+    function toggleAccountMenu() {
+      const menu = document.getElementById('account-menu');
+      const willOpen = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !willOpen);
+      document.getElementById('top-avatar').setAttribute('aria-expanded', String(willOpen));
+    }
+
+    function closeAccountMenu() {
+      const menu = document.getElementById('account-menu');
+      if (menu) menu.classList.add('hidden');
+      const trigger = document.getElementById('top-avatar');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function navigateFromAccountMenu(route) {
+      closeAccountMenu();
+      navigateRoute(route);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateInitialsFromOrg(appState.profile.orgName || 'NGO Admin');
+      document.addEventListener('click', event => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        if (!target.closest('#account-menu') && !target.closest('#top-avatar') && !target.closest('#sidebar-account-button')) {
+          closeAccountMenu();
+        }
+      });
+      renderProfileDocumentsTab();
+      renderGrantDiscovery();
+      renderProposalStudio();
+      renderComplianceAudit();
+      recalculateProfileCompletion();
+
+      const initialRoute = normalizeRoute(window.location.hash || '#/organization-profile');
+      navigateRoute(initialRoute, true);
+    });
+  </script>
+</body>
+</html>

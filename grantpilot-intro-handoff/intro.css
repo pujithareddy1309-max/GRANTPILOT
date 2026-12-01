@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+.grantpilot-intro {
+  position: fixed;
+  z-index: 1000000;
+  inset: 0;
+  overflow: hidden;
+  background: #2d241e;
+  opacity: 1;
+  transition: opacity 650ms ease;
+}
+.grantpilot-intro.is-exiting { opacity: 0; pointer-events: none; }
+.grantpilot-intro video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.intro-controls {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  display: flex;
+  gap: .6rem;
+}
+.intro-controls button {
+  padding: .7rem 1rem;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: .65rem;
+  color: #fff;
+  background: rgb(0 0 0 / 58%);
+  font: 600 14px system-ui, sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.intro-controls button:hover { background: rgb(0 0 0 / 78%); }
+.intro-controls button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .grantpilot-intro { transition: none; }
+}

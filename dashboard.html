@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrantPilot — Interactive 7-Section Pictorial & Analytical Wheel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    window.tailwind = window.tailwind || {};
+    window.tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Shantell Sans', 'cursive'],
+            serif: ['Shantell Sans', 'cursive']
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* Warm cream background matching the visual diagram */
+    body {
+      background-color: #F5EFE6;
+      color: #1A1E36;
+      font-family: 'Shantell Sans', cursive;
+    }
+
+    .font-serif {
+      font-family: 'Shantell Sans', cursive !important;
+    }
+
+    /* Interactive SVG Wedge Button styling */
+    .wedge-btn {
+      cursor: pointer;
+      outline: none;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+      transform-origin: 300px 300px;
+    }
+
+    .wedge-btn path.wedge-shape {
+      stroke: #1A1E36;
+      stroke-width: 2.3;
+      stroke-linejoin: round;
+      transition: stroke-width 0.2s ease, filter 0.2s ease;
+    }
+
+    .wedge-btn:hover,
+    .wedge-btn:focus-visible,
+    .wedge-btn.is-active {
+      transform: scale(1.038);
+      filter: drop-shadow(0 10px 18px rgba(26, 30, 54, 0.16));
+    }
+
+    .wedge-btn:hover path.wedge-shape,
+    .wedge-btn:focus-visible path.wedge-shape,
+    .wedge-btn.is-active path.wedge-shape {
+      stroke-width: 3.3;
+    }
+
+    .wedge-btn:focus-visible path.wedge-shape {
+      stroke: #047857;
+      stroke-width: 3.6;
+    }
+
+    /* Subtle hand-drawn sketch hatch lines inside wedges */
+    .sketch-hatch {
+      stroke: #1A1E36;
+      stroke-opacity: 0.16;
+      stroke-width: 1.25;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+
+    /* Pictorial Isotype icon pop animation */
+    .isotype-unit {
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .isotype-unit:hover {
+      transform: scale(1.22);
+    }
+
+    /* Smooth panel transition */
+    .viz-fade {
+      animation: fadeInUp 0.22s ease-out;
+    }
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#1A1E36] selection:text-[#FCF9F5]">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+    <!-- Top Header & Cohort Dataset Switcher -->
+    <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#E2D8C9]">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FCF9F5] border border-[#E2D8C9] text-xs font-semibold text-[#1A1E36] mb-1.5">
+          <span class="w-2 h-2 rounded-full bg-[#047857]"></span>
+          GrantPilot Visual Intelligence Hub
+        </div>
+        <h1 class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#1A1E36]">
+          Dashboard
+        </h1>
+      </div>
+
+      <!-- Scenario Dataset Switcher & Auto-Tour / Reset Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex flex-wrap rounded-xl bg-[#FCF9F5] p-1 border border-[#E2D8C9] shadow-2xs" role="group" aria-label="Dataset Scenario Switcher">
+          <button id="cohort-btn-rural" onclick="switchCohort('rural')" class="cohort-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1A1E36] text-[#FCF9F5] transition">
+            Live NGO Cohort: Rural Education & Health
+          </button>
+          <button id="cohort-btn-csr" onclick="switchCohort('csr')" class="cohort-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1A1E36]/75 hover:text-[#1A1E36] transition">
+            CSR High-Value Grants
+          </button>
+          <button id="cohort-btn-govt" onclick="switchCohort('govt')" class="cohort-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1A1E36]/75 hover:text-[#1A1E36] transition">
+            Government Schemes
+          </button>
+        </div>
+
+        <button id="autotour-btn" onclick="toggleAutoTour()" class="px-3.5 py-2 rounded-xl bg-[#FCF9F5] hover:bg-white text-[#1A1E36] border border-[#E2D8C9] text-xs font-bold shadow-2xs transition flex items-center gap-1.5">
+          <span id="autotour-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="autotour-label">Auto-Tour</span>
+        </button>
+
+        <button onclick="resetDashboard()" class="px-3 py-2 rounded-xl bg-[#FCF9F5] hover:bg-white text-[#1A1E36]/80 hover:text-[#1A1E36] border border-[#E2D8C9] text-xs font-semibold transition" title="Reset to Stage 1">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Interactive Workspace -->
+    <main class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT PANEL (5 Cols): Interactive 7-Section Heptagonal Wheel -->
+      <div class="lg:col-span-5 flex flex-col items-center bg-[#FCF9F5] rounded-3xl border border-[#E2D8C9] p-4 sm:p-6 shadow-[0_6px_24px_rgba(26,30,54,0.05)]">
+        <div class="w-full flex items-center justify-between text-[11px] font-semibold text-[#1A1E36]/65 mb-1">
+          <span>Interactive 7-Wedge Selector</span>
+          <span id="wheel-interaction-status" class="px-2 py-0.5 rounded-md bg-[#F5EFE6] border border-[#E2D8C9] text-[#1A1E36]">
+            Pinned: Stage 01
+          </span>
+        </div>
+
+        <div class="w-full max-w-[460px] aspect-square relative flex items-center justify-center">
+          <svg id="heptagon-wheel-svg" viewBox="0 0 600 600" class="w-full h-full overflow-visible select-none" role="group" aria-label="7-Section GrantPilot Radial Workflow Diagram">
+            <defs>
+              <clipPath id="ring-clip">
+                <path id="ring-clip-path" d="" />
+              </clipPath>
+            </defs>
+
+            <!-- Decorative radial sketch lines clipped to the heptagon -->
+            <g id="sketch-lines-layer" clip-path="url(#ring-clip)"></g>
+
+            <!-- 7 Interactive Wedge <g role="button" tabindex="0"> elements injected by JS -->
+            <g id="wedges-layer"></g>
+
+            <!-- Central Circular Hub with Radial Progress Ring -->
+            <g id="central-hub" class="pointer-events-none">
+              <!-- Outer ring matching diagram -->
+              <circle cx="300" cy="300" r="90" fill="#F5EFE6" stroke="#1A1E36" stroke-width="2.5" />
+              <!-- Inner stone hub fill -->
+              <circle cx="300" cy="300" r="78" fill="#E6E0D4" stroke="#1A1E36" stroke-width="2" />
+
+              <!-- Mini Radial Progress Ring inside hub -->
+              <circle cx="300" cy="300" r="68" fill="none" stroke="#1A1E36" stroke-opacity="0.12" stroke-width="5.5" />
+              <circle id="hub-progress-ring" cx="300" cy="300" r="68" fill="none" stroke="#047857" stroke-width="5.5" stroke-linecap="round"
+                stroke-dasharray="427.26" stroke-dashoffset="64" transform="rotate(-90 300 300)"
+                style="transition: stroke-dashoffset 0.35s ease, stroke 0.25s ease;" />
+
+              <!-- Hub Dynamic Stage Number, Title & Primary KPI -->
+              <text id="hub-stage-num" x="300" y="272" text-anchor="middle" font-size="10.5" font-weight="800" letter-spacing="0.1em" fill="#047857">
+                STAGE 01 / 07
+              </text>
+              <foreignObject x="236" y="278" width="128" height="68">
+                <div xmlns="http://www.w3.org/1999/xhtml" class="h-full flex flex-col items-center justify-center text-center px-1">
+                  <div id="hub-kpi-big" class="font-serif text-[20px] font-bold leading-none text-[#1A1E36]">
+                    92%
+                  </div>
+                  <div id="hub-short-name" class="text-[11px] font-bold leading-tight text-[#1A1E36]/80 mt-1">
+                    Org Onboarding
+                  </div>
+                </div>
+              </foreignObject>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Compact 7-Button Legend Strip below wheel -->
+        <div id="quick-pills" class="mt-2 flex flex-wrap items-center justify-center gap-1.5"></div>
+      </div>
+
+      <!-- RIGHT PANEL (7 Cols): Graphs & Pictorial Data Visualizations -->
+      <section id="viz-panel" class="lg:col-span-7 space-y-4 viz-fade">
+
+        <!-- 1. Stage Header, Description & 3 KPI Stat Pills -->
+        <div class="bg-[#FCF9F5] rounded-2xl border border-[#E2D8C9] p-5 shadow-[0_4px_16px_rgba(26,30,54,0.04)]">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span id="stage-color-dot" class="w-4 h-4 rounded-md border border-[#1A1E36] shrink-0" style="background-color: #CBE1D7;"></span>
+              <span id="stage-badge" class="text-xs font-bold uppercase tracking-wider text-[#047857]">
+                Stage 01 • Org Onboarding & NGO Profile
+              </span>
+            </div>
+            <span id="stage-mode-tag" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5EFE6] border border-[#E2D8C9] text-[#1A1E36]/75">
+              Hover Preview Active
+            </span>
+          </div>
+
+          <h2 id="stage-title" class="font-serif text-xl sm:text-2xl font-bold text-[#1A1E36] mt-2">
+            Org Onboarding & NGO Profile Verification
+          </h2>
+          <p id="stage-desc" class="text-xs sm:text-sm text-[#1A1E36]/75 mt-1 leading-relaxed">
+            Automated statutory KYC, 12A/80G/CSR-1 extraction, and baseline organizational profiling for rural education and health nonprofits.
+          </p>
+
+          <!-- 3 KPI Stat Pills -->
+          <div id="stage-kpi-pills" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4"></div>
+        </div>
+
+        <!-- 2. Middle Visualization Grid: Pictorial Isotype Array + Chart.js Analytical Graph -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+
+          <!-- Pictorial Unit Array (Isotype Icon Grid Chart) -->
+          <div class="md:col-span-5 bg-[#FCF9F5] rounded-2xl border border-[#E2D8C9] p-4 sm:p-5 shadow-[0_4px_16px_rgba(26,30,54,0.04)] flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="isotype-title" class="font-serif text-base font-bold text-[#1A1E36]">
+                  Verified NGO Profiles
+                </h3>
+                <span id="isotype-ratio-badge" class="text-xs font-bold px-2 py-0.5 rounded-md bg-[#CBE1D7] text-[#1A1E36] border border-[#1A1E36]/20">
+                  46 / 50
+                </span>
+              </div>
+              <p id="isotype-subtitle" class="text-[11px] text-[#1A1E36]/65 mt-0.5">
+                Each icon = 1 organization (92% verified)
+              </p>
+            </div>
+
+            <!-- 50-Unit (10x5) Pictorial SVG Icon Grid -->
+            <div id="isotype-grid" class="my-4 grid grid-cols-10 gap-1.5 justify-items-center" role="img" aria-label="Pictorial unit chart"></div>
+
+            <!-- Pictorial Legend -->
+            <div class="flex items-center justify-between text-[11px] pt-2.5 border-t border-[#E2D8C9] text-[#1A1E36]/75">
+              <span class="flex items-center gap-1.5 font-semibold">
+                <span id="isotype-legend-dot" class="w-2.5 h-2.5 rounded-xs bg-[#1A1E36]"></span>
+                <span id="isotype-filled-label">Verified (46)</span>
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-xs bg-[#1A1E36]/15"></span>
+                <span id="isotype-empty-label">Pending (4)</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Interactive Chart.js Analytical Graph -->
+          <div class="md:col-span-7 bg-[#FCF9F5] rounded-2xl border border-[#E2D8C9] p-4 sm:p-5 shadow-[0_4px_16px_rgba(26,30,54,0.04)] flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <h3 id="chart-title" class="font-serif text-base font-bold text-[#1A1E36]">
+                  Statutory Credential Readiness
+                </h3>
+                <p id="chart-subtitle" class="text-[11px] text-[#1A1E36]/65">
+                  Completion rate across mandatory Indian CSR & Govt filings
+                </p>
+              </div>
+              <span id="chart-type-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F5EFE6] border border-[#E2D8C9] text-[#1A1E36]/70 shrink-0">
+                Bar Chart
+              </span>
+            </div>
+
+            <div class="relative w-full h-[215px]">
+              <canvas id="stage-analytics-chart"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 3. Bottom Pictorial Milestone / Step Flow Bar -->
+        <div class="bg-[#FCF9F5] rounded-2xl border border-[#E2D8C9] p-4 sm:p-5 shadow-[0_4px_16px_rgba(26,30,54,0.04)]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#1A1E36]/70">Pictorial Workflow Throughput</span>
+              <span id="bottleneck-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                Smooth Flow • 0 Bottlenecks
+              </span>
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1A1E36] text-[#FCF9F5] text-xs font-bold">
+              <span>Manual vs AI:</span>
+              <span id="time-saved-pill" class="text-[#E8E2B4]">6 hrs → 12 mins</span>
+            </div>
+          </div>
+
+          <!-- 4 Pictorial Step Nodes connected with directional arrows -->
+          <div id="milestone-flow-grid" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5"></div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. MULTI-SCENARIO DATASETS FOR ALL 7 STAGES OF GRANTPILOT
+    // Colors match the 7 pastel wedges in clockwise order from Top-Right (Stage 1)
+    // to Top-Left (Stage 7):
+    //   Stage 1 (Top-Right):   Sage Mint       #CBE1D7  (Org Onboarding)
+    //   Stage 2 (Upper-Right): Soft Leaf Green #CBE0C7  (Grant & CSR Discovery)
+    //   Stage 3 (Lower-Right): Lime Moss       #D5E1B8  (Eligibility & RAG Analysis)
+    //   Stage 4 (Bottom):      Butter Yellow   #E8E2B4  (AI Proposal Drafting)
+    //   Stage 5 (Lower-Left):  Apricot Peach   #EACBB2  (Impact & Outcome Modeling)
+    //   Stage 6 (Mid-Left):    Terracotta Blush#E5C4B6  (Compliance & Readiness Audit)
+    //   Stage 7 (Top-Left):    Dusty Mauve     #D7C6CF  (Submission & Archive Vault)
+    // -------------------------------------------------------------------------
+    const COHORT_DATASETS = {
+      rural: [
+        {
+          id: "onboarding",
+          stageNum: "01",
+          shortName: "Org Onboarding",
+          hubKpi: "92%",
+          progressPct: 92,
+          color: "#CBE1D7",
+          accentDark: "#2E6F56",
+          iconType: "community",
+          title: "Org Onboarding & NGO Profile",
+          desc: "Automated statutory KYC, 12A/80G/CSR-1 extraction, and baseline organizational profiling for rural education & health NGOs.",
+          kpis: [
+            { label: "Active NGOs Onboarded", value: "46 / 50", delta: "+14% this month" },
+            { label: "Avg. Profile Completeness", value: "94.2%", delta: "CSR-1 & 12A Verified" },
+            { label: "Entities Extracted / NGO", value: "38 Fields", delta: "PyMuPDF Auto-Parse" }
+          ],
+          isotype: {
+            title: "Verified NGO Cohort",
+            subtitle: "Each person icon = 1 NGO (46 of 50 verified)",
+            unitIcon: "user",
+            total: 50,
+            filled: 46,
+            filledLabel: "Verified (46)",
+            emptyLabel: "Pending KYC (4)"
+          },
+          chart: {
+            type: "bar",
+            badge: "Horizontal Bar",
+            title: "Statutory Credential Verification Rate",
+            subtitle: "Percentage of cohort NGOs with validated certificates",
+            labels: ["NGO Darpan ID", "12A Tax Exempt", "80G Certificate", "MCA CSR-1 Form", "3-Yr Audited Financials"],
+            datasets: [{
+              label: "Verified %",
+              data: [98, 96, 94, 88, 84],
+              backgroundColor: ["#2E6F56", "#3E8468", "#579B7E", "#75B197", "#96C7B1"],
+              borderColor: "#1A1E36",
+              borderWidth: 1.5,
+              borderRadius: 6
+            }],
+            horizontal: true
+          },
+          flow: {
+            timeSaved: "6 hrs → 12 mins",
+            bottleneck: "Minor Delay: 4 CSR-1 Renewals",
+            bottleneckTone: "warn",
+            steps: [
+              { icon: "upload", title: "Upload Docs", stat: "50 NGOs", status: "Done" },
+              { icon: "scan", title: "PyMuPDF OCR", stat: "1,420 Pages", status: "Done" },
+              { icon: "badge", title: "12A / CSR-1 Check", stat: "46 Verified", status: "Active" },
+              { icon: "check", title: "Profile Ready", stat: "92% Cohort", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "discovery",
+          stageNum: "02",
+          shortName: "Grant Discovery",
+          hubKpi: "148 Funds",
+          progressPct: 84,
+          color: "#CBE0C7",
+          accentDark: "#376E36",
+          iconType: "chart-search",
+          title: "Grant & CSR Discovery Engine",
+          desc: "Continuous semantic indexing of active Corporate CSR calls, Philanthropic Foundations, and Central/State rural health & education schemes.",
+          kpis: [
+            { label: "Live Grants Indexed", value: "148", delta: "₹64.5 Cr Total Pool" },
+            { label: "High-Fit Matches (>80%)", value: "42 Grants", delta: "Rural Edu & Health" },
+            { label: "Closing Within 15 Days", value: "11 Calls", delta: "Priority Alerts Sent" }
+          ],
+          isotype: {
+            title: "High-Fit Grant Opportunities",
+            subtitle: "Each target = 3 grants (42 of 148 scored >80% fit)",
+            unitIcon: "target",
+            total: 50,
+            filled: 14,
+            filledLabel: "High Fit (42)",
+            emptyLabel: "General Pool (106)"
+          },
+          chart: {
+            type: "doughnut",
+            badge: "Doughnut Split",
+            title: "Discovered Funding Pool by Source (₹ Cr)",
+            subtitle: "Breakdown across Corporate CSR, Govt Ministries & Foundations",
+            labels: ["Corporate CSR Funds", "Central Govt Schemes", "State Health/Edu Grants", "Global Philanthropy"],
+            datasets: [{
+              data: [28.4, 19.2, 10.5, 6.4],
+              backgroundColor: ["#CBE0C7", "#E8E2B4", "#EACBB2", "#D7C6CF"],
+              borderColor: "#1A1E36",
+              borderWidth: 2
+            }]
+          },
+          flow: {
+            timeSaved: "9 hrs → 4 mins",
+            bottleneck: "Optimal • Live Scraper Synced",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "globe", title: "Portal Crawl", stat: "32 Sources", status: "Done" },
+              { icon: "tag", title: "Sector Tagging", stat: "Edu & Health", status: "Done" },
+              { icon: "filter", title: "Deadline Sort", stat: "148 Active", status: "Done" },
+              { icon: "star", title: "Shortlisted", stat: "42 High-Fit", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "eligibility",
+          stageNum: "03",
+          shortName: "RAG Eligibility",
+          hubKpi: "89% Match",
+          progressPct: 89,
+          color: "#D5E1B8",
+          accentDark: "#4B6822",
+          iconType: "screen-search",
+          title: "Eligibility & RAG Context Analysis",
+          desc: "Vector similarity matching in ChromaDB compares NGO past project outcomes, turnover, and geography against funder eligibility rules.",
+          kpis: [
+            { label: "Avg. Eligibility Score", value: "89.4%", delta: "+21% vs Manual" },
+            { label: "RAG Chunks Retrieved", value: "1,840", delta: "98.1% Citation Accuracy" },
+            { label: "Gap Alerts Flagged", value: "19 Gaps", delta: "Resolved Pre-Draft" }
+          ],
+          isotype: {
+            title: "Eligibility Criteria Passed",
+            subtitle: "Each check = 1 rubric rule (45 of 50 criteria met)",
+            unitIcon: "shield",
+            total: 50,
+            filled: 45,
+            filledLabel: "Passed (45)",
+            emptyLabel: "Gap Flagged (5)"
+          },
+          chart: {
+            type: "radar",
+            badge: "Radar Fit",
+            title: "Multi-Dimensional Grant Alignment Profile",
+            subtitle: "NGO capability vector vs. CSR Funder Mandate benchmark",
+            labels: ["Sector Alignment", "Geographic Fit", "Financial Turnover", "Past Impact Proof", "Governance & KYC", "Scalability"],
+            datasets: [
+              {
+                label: "NGO Cohort Score",
+                data: [94, 91, 85, 92, 95, 82],
+                backgroundColor: "rgba(75, 104, 34, 0.24)",
+                borderColor: "#1A1E36",
+                borderWidth: 2,
+                pointBackgroundColor: "#4B6822"
+              },
+              {
+                label: "Funder Threshold",
+                data: [80, 75, 80, 78, 85, 70],
+                backgroundColor: "rgba(213, 225, 184, 0.15)",
+                borderColor: "#8C9A6E",
+                borderDash: [4, 4],
+                borderWidth: 1.5
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "5 hrs → 45 secs",
+            bottleneck: "5 Turnover Threshold Warnings",
+            bottleneckTone: "warn",
+            steps: [
+              { icon: "db", title: "Vector Embed", stat: "1,840 Chunks", status: "Done" },
+              { icon: "scale", title: "Rule Compare", stat: "50 Rubrics", status: "Done" },
+              { icon: "alert", title: "Gap Detection", stat: "5 Flagged", status: "Active" },
+              { icon: "check", title: "Fit Approved", stat: "89% Avg", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "drafting",
+          stageNum: "04",
+          shortName: "AI Drafting",
+          hubKpi: "34 Drafts",
+          progressPct: 86,
+          color: "#E8E2B4",
+          accentDark: "#7C6E18",
+          iconType: "checklist",
+          title: "AI Proposal Drafting Studio",
+          desc: "Generates funder-aligned executive summaries, problem statements, activity timelines, and line-item budgets grounded in verified NGO reports.",
+          kpis: [
+            { label: "Proposals Generated", value: "34 Drafts", delta: "₹18.6 Cr Requested" },
+            { label: "Drafting Time Saved", value: "96%", delta: "14 hrs → 18 mins" },
+            { label: "Human Edit Acceptance", value: "91.5%", delta: "Minimal Rewrites" }
+          ],
+          isotype: {
+            title: "Proposal Sections Completed",
+            subtitle: "Each doc = 1 proposal section (43 of 50 finalized)",
+            unitIcon: "doc",
+            total: 50,
+            filled: 43,
+            filledLabel: "Finalized (43)",
+            emptyLabel: "In Review (7)"
+          },
+          chart: {
+            type: "bar",
+            badge: "Grouped Bar",
+            title: "Drafting Hours: Manual Writing vs. GrantPilot AI",
+            subtitle: "Average hours spent per proposal section across cohort",
+            labels: ["Exec Summary", "Needs & Problem", "Workplan & Timeline", "Budget & SROI", "M&E Framework"],
+            datasets: [
+              {
+                label: "Manual Drafting (Hrs)",
+                data: [3.0, 4.2, 3.5, 2.8, 2.5],
+                backgroundColor: "#E5C4B6",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5,
+                borderRadius: 5
+              },
+              {
+                label: "GrantPilot AI (Hrs)",
+                data: [0.1, 0.15, 0.12, 0.1, 0.08],
+                backgroundColor: "#2E6F56",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5,
+                borderRadius: 5
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "14 hrs → 18 mins",
+            bottleneck: "7 Drafts Awaiting Budget Sign-Off",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "spark", title: "RAG Prompt", stat: "6 Sections", status: "Done" },
+              { icon: "rupee", title: "Budget Table", stat: "Auto-Balanced", status: "Done" },
+              { icon: "edit", title: "NGO Inline Edit", stat: "34 Drafts", status: "Active" },
+              { icon: "export", title: "DOCX / PDF", stat: "Print Ready", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "impact",
+          stageNum: "05",
+          shortName: "Impact Model",
+          hubKpi: "3.6x SROI",
+          progressPct: 91,
+          color: "#EACBB2",
+          accentDark: "#8A5328",
+          iconType: "microscope-chart",
+          title: "Impact & Outcome Modeling",
+          desc: "Quantifies beneficiary reach, Social Return on Investment (SROI), and UN SDG indicators using historical baseline-to-endline evidence.",
+          kpis: [
+            { label: "Projected Avg. SROI", value: "3.60x", delta: "₹3.60 per ₹1 spent" },
+            { label: "Direct Beneficiaries", value: "68,400", delta: "58% Women & Girls" },
+            { label: "SDG KPIs Mapped", value: "14 Metrics", delta: "SDG 3, 4, 5 & 8" }
+          ],
+          isotype: {
+            title: "Beneficiary Reach Milestones",
+            subtitle: "Each figure = 1,500 beneficiaries (45 of 50 target = 68.4k)",
+            unitIcon: "user",
+            total: 50,
+            filled: 45,
+            filledLabel: "Reached (68.4k)",
+            emptyLabel: "Q4 Target (6.6k)"
+          },
+          chart: {
+            type: "line",
+            badge: "Outcome Trend",
+            title: "Projected Beneficiary Reach & Income Uplift (24 Mos)",
+            subtitle: "Cumulative rural learners & maternal health beneficiaries (in thousands)",
+            labels: ["Q1 Baseline", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8 Endline"],
+            datasets: [
+              {
+                label: "Rural Education Beneficiaries (k)",
+                data: [4.2, 9.8, 16.5, 24.0, 31.2, 37.5, 41.0, 43.2],
+                borderColor: "#1A1E36",
+                backgroundColor: "rgba(234, 203, 178, 0.45)",
+                fill: true,
+                tension: 0.35,
+                borderWidth: 2.5
+              },
+              {
+                label: "Primary Health Outreach (k)",
+                data: [2.5, 6.1, 10.4, 14.8, 18.2, 21.0, 23.4, 25.2],
+                borderColor: "#2E6F56",
+                backgroundColor: "transparent",
+                tension: 0.35,
+                borderWidth: 2.5,
+                borderDash: [5, 4]
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "8 hrs → 15 mins",
+            bottleneck: "Optimal • Baseline Data Verified",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "chart", title: "Baseline Pull", stat: "FY24-25 Data", status: "Done" },
+              { icon: "calc", title: "SROI Engine", stat: "3.60x Ratio", status: "Done" },
+              { icon: "globe", title: "SDG Tagging", stat: "4 Core SDGs", status: "Done" },
+              { icon: "check", title: "KPI Matrix", stat: "Embedded", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "compliance",
+          stageNum: "06",
+          shortName: "Compliance Audit",
+          hubKpi: "88% Ready",
+          progressPct: 88,
+          color: "#E5C4B6",
+          accentDark: "#854632",
+          iconType: "funnel",
+          title: "Compliance & Readiness Audit",
+          desc: "Pre-submission verification checking mandatory enclosures, admin overhead caps (≤10%), board resolutions, and budget math consistency.",
+          kpis: [
+            { label: "Cohort Readiness Score", value: "88%", delta: "28 / 34 Submittable" },
+            { label: "Missing Docs Caught", value: "23 Items", delta: "Prevented Rejections" },
+            { label: "Admin Cap Compliance", value: "100%", delta: "All Drafts ≤ 8.5%" }
+          ],
+          isotype: {
+            title: "Submission-Ready Applications",
+            subtitle: "Each shield = 1 application (44 of 50 passed all checks)",
+            unitIcon: "shield",
+            total: 50,
+            filled: 44,
+            filledLabel: "100% Ready (44)",
+            emptyLabel: "Needs Fix (6)"
+          },
+          chart: {
+            type: "bar",
+            badge: "Stacked Audit",
+            title: "Compliance Audit Breakdown by Category",
+            subtitle: "Passed vs. Auto-Fixable Warnings across 34 active applications",
+            labels: ["Statutory KYC", "Board Resolution", "Budget & Admin Cap", "District NOCs", "Impact Annexures"],
+            datasets: [
+              {
+                label: "Passed Checks",
+                data: [34, 28, 33, 29, 31],
+                backgroundColor: "#CBE1D7",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              },
+              {
+                label: "Needs Auto-Fix",
+                data: [0, 6, 1, 5, 3],
+                backgroundColor: "#E5C4B6",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              }
+            ],
+            stacked: true
+          },
+          flow: {
+            timeSaved: "4 hrs → 2 mins",
+            bottleneck: "Action: 6 Board Resolutions Pending",
+            bottleneckTone: "warn",
+            steps: [
+              { icon: "list", title: "Checklist Gen", stat: "18 Rules", status: "Done" },
+              { icon: "scan", title: "Annexure Scan", stat: "34 Bundles", status: "Done" },
+              { icon: "alert", title: "Flag Missing", stat: "6 Pending", status: "Active" },
+              { icon: "shield", title: "Audit Pass", stat: "88% Ready", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "archive",
+          stageNum: "07",
+          shortName: "Archive Vault",
+          hubKpi: "28 Sent",
+          progressPct: 95,
+          color: "#D7C6CF",
+          accentDark: "#6A485C",
+          iconType: "drawers",
+          title: "Submission & Archive Vault",
+          desc: "Exports formatted DOCX/PDF application bundles, logs submission receipts, tracks funder review stages, and recycles winning text into ChromaDB.",
+          kpis: [
+            { label: "Submitted Bundles", value: "28 Sent", delta: "₹14.8 Cr Pipeline" },
+            { label: "Shortlisted / Won", value: "11 Grants", delta: "39.2% Win Rate" },
+            { label: "Reusable Knowledge", value: "310 Blocks", delta: "Indexed for Future" }
+          ],
+          isotype: {
+            title: "Submitted & Tracked Bundles",
+            subtitle: "Each folder = 1 grant bundle (28 sent, 11 won/shortlisted)",
+            unitIcon: "doc",
+            total: 50,
+            filled: 39,
+            filledLabel: "Submitted/Won (39)",
+            emptyLabel: "Scheduled (11)"
+          },
+          chart: {
+            type: "polarArea",
+            badge: "Pipeline Status",
+            title: "Post-Submission Grant Outcome Distribution",
+            subtitle: "Current status of 34 proposals processed through GrantPilot",
+            labels: ["Approved & Sanctioned", "Final Funder Review", "Submitted & Under Eval", "Exported Ready to Send"],
+            datasets: [{
+              data: [11, 8, 9, 6],
+              backgroundColor: ["#CBE1D7", "#E8E2B4", "#D7C6CF", "#EACBB2"],
+              borderColor: "#1A1E36",
+              borderWidth: 1.8
+            }]
+          },
+          flow: {
+            timeSaved: "3 hrs → 1 click",
+            bottleneck: "Optimal • Auto-Syncing Funder Portals",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "bundle", title: "Bundle Pack", stat: "PDF + DOCX", status: "Done" },
+              { icon: "send", title: "Portal Submit", stat: "28 Sent", status: "Done" },
+              { icon: "clock", title: "Funder Track", stat: "8 Final Round", status: "Active" },
+              { icon: "trophy", title: "Grant Won", stat: "11 Approved", status: "Ready" }
+            ]
+          }
+        }
+      ],
+
+      csr: [
+        {
+          id: "onboarding",
+          stageNum: "01",
+          shortName: "CSR Readiness",
+          hubKpi: "96%",
+          progressPct: 96,
+          color: "#CBE1D7",
+          accentDark: "#2E6F56",
+          iconType: "community",
+          title: "CSR Due-Diligence & MCA Profile",
+          desc: "Pre-verifies MCA Form CSR-1, 3-year Form 10BD/10BE compliance, and Schedule VII alignment for large corporate CSR partnerships.",
+          kpis: [
+            { label: "CSR-1 Verified NGOs", value: "48 / 50", delta: "MCA21 Synced" },
+            { label: "Avg. 3-Yr Turnover", value: "₹2.45 Cr", delta: "Meets Tier-1 CSR" },
+            { label: "Due Diligence Score", value: "96.0%", delta: "Zero Audit Flags" }
+          ],
+          isotype: {
+            title: "CSR-1 Qualified Entities",
+            subtitle: "Each icon = 1 NGO (48 of 50 CSR-1 active)",
+            unitIcon: "user",
+            total: 50,
+            filled: 48,
+            filledLabel: "CSR-1 Active (48)",
+            emptyLabel: "In Filing (2)"
+          },
+          chart: {
+            type: "bar",
+            badge: "CSR Tier Bar",
+            title: "Corporate CSR Eligibility Tier Distribution",
+            subtitle: "NGO qualification by grant ticket size eligibility",
+            labels: ["₹25L–₹50L Grants", "₹50L–₹1Cr Grants", "₹1Cr–₹2.5Cr Grants", "Multi-Year >₹2.5Cr"],
+            datasets: [{
+              label: "Qualified NGOs",
+              data: [48, 41, 29, 16],
+              backgroundColor: ["#CBE1D7", "#CBE0C7", "#D5E1B8", "#E8E2B4"],
+              borderColor: "#1A1E36",
+              borderWidth: 1.5,
+              borderRadius: 6
+            }],
+            horizontal: true
+          },
+          flow: {
+            timeSaved: "8 hrs → 10 mins",
+            bottleneck: "Optimal • MCA21 API Connected",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "badge", title: "CSR-1 Check", stat: "48 Active", status: "Done" },
+              { icon: "rupee", title: "3-Yr Audit", stat: "₹2.45 Cr Avg", status: "Done" },
+              { icon: "shield", title: "FCRA / 80G", stat: "Verified", status: "Done" },
+              { icon: "check", title: "Tier-1 Ready", stat: "96% Score", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "discovery",
+          stageNum: "02",
+          shortName: "CSR Mandates",
+          hubKpi: "84 Funds",
+          progressPct: 88,
+          color: "#CBE0C7",
+          accentDark: "#376E36",
+          iconType: "chart-search",
+          title: "Corporate CSR Mandate Discovery",
+          desc: "Tracks Nifty-500 CSR annual budgets, aspirational district priorities, and open Request for Proposals (RFPs).",
+          kpis: [
+            { label: "Active CSR RFPs", value: "84 Calls", delta: "₹112 Cr CSR Pool" },
+            { label: "High-Fit CSR (>85%)", value: "31 RFPs", delta: "Schedule VII Match" },
+            { label: "Avg. Ticket Size", value: "₹78 Lakhs", delta: "12–36 Mo Tenure" }
+          ],
+          isotype: {
+            title: "Matched CSR RFPs",
+            subtitle: "Each target = 2 RFPs (31 of 84 high-match)",
+            unitIcon: "target",
+            total: 42,
+            filled: 31,
+            filledLabel: "Matched RFPs (31)",
+            emptyLabel: "Other Sectors (11)"
+          },
+          chart: {
+            type: "doughnut",
+            badge: "Schedule VII",
+            title: "CSR Capital by Schedule VII Pillar (₹ Cr)",
+            subtitle: "Available CSR funding across priority thematic areas",
+            labels: ["Livelihoods & Skill Dev", "Healthcare & Nutrition", "Education & STEM", "Environment & Water"],
+            datasets: [{
+              data: [38.5, 29.0, 26.5, 18.0],
+              backgroundColor: ["#CBE0C7", "#EACBB2", "#E8E2B4", "#CBE1D7"],
+              borderColor: "#1A1E36",
+              borderWidth: 2
+            }]
+          },
+          flow: {
+            timeSaved: "12 hrs → 3 mins",
+            bottleneck: "Optimal • Q3 CSR Cycle Peak",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "globe", title: "CSR Disclosures", stat: "240 Corporates", status: "Done" },
+              { icon: "tag", title: "Schedule VII", stat: "4 Pillars", status: "Done" },
+              { icon: "filter", title: "District Match", stat: "31 RFPs", status: "Done" },
+              { icon: "star", title: "Priority Queue", stat: "₹112 Cr Pool", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "eligibility",
+          stageNum: "03",
+          shortName: "CSR Fit Score",
+          hubKpi: "93% Fit",
+          progressPct: 93,
+          color: "#D5E1B8",
+          accentDark: "#4B6822",
+          iconType: "screen-search",
+          title: "CSR Policy & Plant-Proximity Scoring",
+          desc: "Matches NGO field blocks against corporate manufacturing plant locations and CSR board thematic guidelines.",
+          kpis: [
+            { label: "Avg. CSR Fit Score", value: "93.1%", delta: "Top Decile Alignment" },
+            { label: "Plant-District Overlap", value: "19 Blocks", delta: "Preferred Geography" },
+            { label: "Policy Citations", value: "420+", delta: "CSR Annual Reports" }
+          ],
+          isotype: {
+            title: "CSR Rubric Alignment",
+            subtitle: "Each shield = 2% alignment (93% average match)",
+            unitIcon: "shield",
+            total: 50,
+            filled: 47,
+            filledLabel: "Aligned (93%)",
+            emptyLabel: "Minor Gap (7%)"
+          },
+          chart: {
+            type: "radar",
+            badge: "CSR Radar",
+            title: "Corporate CSR Evaluation Rubric Fit",
+            subtitle: "Alignment against Tata, HDFC & Infosys CSR selection criteria",
+            labels: ["Plant Proximity", "CSR-1 & Governance", "Unit Cost Efficiency", "Measurable SROI", "Community Ownership", "Exit Sustainability"],
+            datasets: [
+              {
+                label: "GrantPilot Grounded Profile",
+                data: [95, 98, 90, 92, 94, 89],
+                backgroundColor: "rgba(46, 111, 86, 0.25)",
+                borderColor: "#1A1E36",
+                borderWidth: 2
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "6 hrs → 30 secs",
+            bottleneck: "Optimal • Zero Eligibility Blockers",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "db", title: "CSR Policy RAG", stat: "420 Chunks", status: "Done" },
+              { icon: "globe", title: "Geo-Fence", stat: "19 Blocks", status: "Done" },
+              { icon: "scale", title: "Cost Benchmark", stat: "Optimal", status: "Done" },
+              { icon: "check", title: "Board Ready", stat: "93% Score", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "drafting",
+          stageNum: "04",
+          shortName: "CSR Proposals",
+          hubKpi: "26 Drafts",
+          progressPct: 90,
+          color: "#E8E2B4",
+          accentDark: "#7C6E18",
+          iconType: "checklist",
+          title: "Corporate CSR Proposal & Logframe Builder",
+          desc: "Builds Logical Framework Analyses (LFA), quarterly KPI milestones, and ≤5% CSR administrative overhead budgets.",
+          kpis: [
+            { label: "CSR Proposals Drafted", value: "26 RFPs", delta: "₹21.4 Cr Value" },
+            { label: "LFA Tables Generated", value: "26 LFAs", delta: "Outputs & Outcomes" },
+            { label: "Time Saved / RFP", value: "16.5 hrs", delta: "95% Faster" }
+          ],
+          isotype: {
+            title: "CSR LFA & Budget Modules",
+            subtitle: "Each doc = 1 CSR proposal module (45 of 50 complete)",
+            unitIcon: "doc",
+            total: 50,
+            filled: 45,
+            filledLabel: "Complete (45)",
+            emptyLabel: "Final Polish (5)"
+          },
+          chart: {
+            type: "bar",
+            badge: "Budget Split",
+            title: "Average CSR Grant Budget Allocation (%)",
+            subtitle: "Compliant with MCA CSR administrative cap rules",
+            labels: ["Direct Program Delivery", "Field Personnel & Training", "Beneficiary Assets/Kits", "Baseline & M&E Audit", "Admin Overhead (≤5%)"],
+            datasets: [{
+              label: "% of Grant",
+              data: [46, 22, 19, 8, 5],
+              backgroundColor: ["#CBE1D7", "#CBE0C7", "#E8E2B4", "#EACBB2", "#D7C6CF"],
+              borderColor: "#1A1E36",
+              borderWidth: 1.5,
+              borderRadius: 6
+            }]
+          },
+          flow: {
+            timeSaved: "16.5 hrs → 20 mins",
+            bottleneck: "Optimal • LFA & Budget Auto-Linked",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "spark", title: "LFA Matrix", stat: "26 Logframes", status: "Done" },
+              { icon: "rupee", title: "5% Cap Check", stat: "100% Valid", status: "Done" },
+              { icon: "edit", title: "CSR Co-Edit", stat: "26 Drafts", status: "Active" },
+              { icon: "export", title: "Board Deck", stat: "Exported", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "impact",
+          stageNum: "05",
+          shortName: "CSR SROI",
+          hubKpi: "4.1x SROI",
+          progressPct: 94,
+          color: "#EACBB2",
+          accentDark: "#8A5328",
+          iconType: "microscope-chart",
+          title: "CSR Impact Assessment & SROI Modeling",
+          desc: "Models longitudinal social value creation and third-party impact assessment readiness for grants exceeding ₹1 Crore.",
+          kpis: [
+            { label: "Projected CSR SROI", value: "4.10x", delta: "Verified Proxy Values" },
+            { label: "Households Impacted", value: "42,800", delta: "Across 6 States" },
+            { label: "Impact Audit Ready", value: "100%", delta: "MCA Rule 8(3)" }
+          ],
+          isotype: {
+            title: "Impact KPIs Verified",
+            subtitle: "Each icon = 1,000 households (43 of 50 target)",
+            unitIcon: "user",
+            total: 50,
+            filled: 43,
+            filledLabel: "Verified (43k)",
+            emptyLabel: "Year-2 Target (7k)"
+          },
+          chart: {
+            type: "line",
+            badge: "SROI Curve",
+            title: "Cumulative Social Value Generated vs. CSR Outlay (₹ Cr)",
+            subtitle: "3-year compounding social return across active CSR grants",
+            labels: ["Year 0", "Year 1", "Year 2", "Year 3"],
+            datasets: [
+              {
+                label: "Cumulative Social Value (₹ Cr)",
+                data: [0, 18.4, 49.2, 87.7],
+                borderColor: "#1A1E36",
+                backgroundColor: "rgba(203, 225, 215, 0.5)",
+                fill: true,
+                tension: 0.3,
+                borderWidth: 2.5
+              },
+              {
+                label: "CSR Grant Outlay (₹ Cr)",
+                data: [7.1, 14.2, 21.4, 21.4],
+                borderColor: "#8A5328",
+                tension: 0.2,
+                borderWidth: 2,
+                borderDash: [4, 4]
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "10 hrs → 14 mins",
+            bottleneck: "Optimal • Rule 8(3) Metrics Ready",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "chart", title: "Proxy Values", stat: "Audited", status: "Done" },
+              { icon: "calc", title: "SROI Model", stat: "4.10x", status: "Done" },
+              { icon: "shield", title: "Rule 8(3) Prep", stat: "Compliant", status: "Done" },
+              { icon: "check", title: "Report Ready", stat: "Board Ready", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "compliance",
+          stageNum: "06",
+          shortName: "CSR Audit",
+          hubKpi: "94% Ready",
+          progressPct: 94,
+          color: "#E5C4B6",
+          accentDark: "#854632",
+          iconType: "funnel",
+          title: "CSR Due-Diligence & Compliance Gate",
+          desc: "Validates anti-bribery declarations, related-party disclosures, bank mandate letters, and CSR-2 filing compatibility.",
+          kpis: [
+            { label: "CSR Readiness Score", value: "94%", delta: "24 / 26 Ready" },
+            { label: "CSR-2 Data Synced", value: "100%", delta: "Zero Discrepancies" },
+            { label: "Pending Sign-Offs", value: "2 Docs", delta: "Trustee Countersign" }
+          ],
+          isotype: {
+            title: "Due-Diligence Gate Pass",
+            subtitle: "Each shield = 1 CSR checklist (47 of 50 passed)",
+            unitIcon: "shield",
+            total: 50,
+            filled: 47,
+            filledLabel: "Passed (47)",
+            emptyLabel: "Countersign (3)"
+          },
+          chart: {
+            type: "bar",
+            badge: "Audit Status",
+            title: "Corporate CSR Due-Diligence Check Results",
+            subtitle: "Verification across 26 corporate CSR proposals",
+            labels: ["CSR-1 & 80G", "Bank Mandate", "Related-Party Form", "Board Resolution", "5% Admin Cap"],
+            datasets: [
+              {
+                label: "Verified",
+                data: [26, 26, 25, 24, 26],
+                backgroundColor: "#CBE1D7",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              },
+              {
+                label: "Pending",
+                data: [0, 0, 1, 2, 0],
+                backgroundColor: "#E5C4B6",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              }
+            ],
+            stacked: true
+          },
+          flow: {
+            timeSaved: "5 hrs → 90 secs",
+            bottleneck: "2 Trustee Countersignatures Needed",
+            bottleneckTone: "warn",
+            steps: [
+              { icon: "list", title: "CSR-2 Check", stat: "22 Fields", status: "Done" },
+              { icon: "scan", title: "Declaration", stat: "Verified", status: "Done" },
+              { icon: "alert", title: "Trustee Sign", stat: "2 Pending", status: "Active" },
+              { icon: "shield", title: "Cleared", stat: "94% Ready", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "archive",
+          stageNum: "07",
+          shortName: "CSR Vault",
+          hubKpi: "14 Won",
+          progressPct: 97,
+          color: "#D7C6CF",
+          accentDark: "#6A485C",
+          iconType: "drawers",
+          title: "CSR MoU & Grant Utilization Archive",
+          desc: "Stores signed CSR MoUs, quarterly Utilization Certificates (UCs), and reusable winning narratives across corporate funders.",
+          kpis: [
+            { label: "CSR Grants Sanctioned", value: "14 MoUs", delta: "₹11.2 Cr Won" },
+            { label: "Win Conversion Rate", value: "53.8%", delta: "14 of 26 Submitted" },
+            { label: "UC Tracking Active", value: "100%", delta: "On-Time Tranches" }
+          ],
+          isotype: {
+            title: "CSR MoUs & Sanctioned Grants",
+            subtitle: "Each doc = 1 CSR submission (27 won/shortlisted of 50)",
+            unitIcon: "doc",
+            total: 50,
+            filled: 38,
+            filledLabel: "Won & Active (38)",
+            emptyLabel: "Under Review (12)"
+          },
+          chart: {
+            type: "polarArea",
+            badge: "CSR Outcomes",
+            title: "Corporate CSR Application Funnel Outcomes",
+            subtitle: "Status distribution of 26 submitted CSR proposals",
+            labels: ["MoU Signed & Funded", "CSR Committee Approval", "Field Due Diligence", "Initial Screening"],
+            datasets: [{
+              data: [14, 5, 4, 3],
+              backgroundColor: ["#CBE1D7", "#D5E1B8", "#E8E2B4", "#D7C6CF"],
+              borderColor: "#1A1E36",
+              borderWidth: 1.8
+            }]
+          },
+          flow: {
+            timeSaved: "4 hrs → 1 click",
+            bottleneck: "Optimal • All Tranches On Schedule",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "bundle", title: "CSR Dossier", stat: "26 Sent", status: "Done" },
+              { icon: "check", title: "Due Diligence", stat: "23 Passed", status: "Done" },
+              { icon: "trophy", title: "MoU Signed", stat: "14 Grants", status: "Done" },
+              { icon: "rupee", title: "Tranche 1", stat: "₹5.6 Cr Recd", status: "Ready" }
+            ]
+          }
+        }
+      ],
+
+      govt: [
+        {
+          id: "onboarding",
+          stageNum: "01",
+          shortName: "Darpan Sync",
+          hubKpi: "90%",
+          progressPct: 90,
+          color: "#CBE1D7",
+          accentDark: "#2E6F56",
+          iconType: "community",
+          title: "NITI Aayog Darpan & PFMS Onboarding",
+          desc: "Validates NGO Darpan Unique ID, PFMS agency registration, PAN/TAN, and 3-year society/trust registration vintage.",
+          kpis: [
+            { label: "Darpan Active NGOs", value: "45 / 50", delta: "NITI Aayog Synced" },
+            { label: "PFMS Registered", value: "42 NGOs", delta: "Zero Bank Errors" },
+            { label: "Avg. Vintage", value: "8.4 Yrs", delta: "Meets 3-Yr Rule" }
+          ],
+          isotype: {
+            title: "PFMS & Darpan Verified NGOs",
+            subtitle: "Each icon = 1 NGO (45 of 50 Darpan active)",
+            unitIcon: "user",
+            total: 50,
+            filled: 45,
+            filledLabel: "Darpan Active (45)",
+            emptyLabel: "PFMS Update (5)"
+          },
+          chart: {
+            type: "bar",
+            badge: "Govt KYC Bar",
+            title: "Government Grant-in-Aid Prerequisite Readiness",
+            subtitle: "Compliance with Central & State Ministry portal rules",
+            labels: ["NGO Darpan XML", "PFMS Bank Mapping", "3-Yr Registration", "Audited UCs (GFR 12A)", "Non-Blacklisting Aff."],
+            datasets: [{
+              label: "Verified %",
+              data: [96, 84, 94, 88, 92],
+              backgroundColor: ["#CBE1D7", "#CBE0C7", "#D5E1B8", "#E8E2B4", "#EACBB2"],
+              borderColor: "#1A1E36",
+              borderWidth: 1.5,
+              borderRadius: 6
+            }],
+            horizontal: true
+          },
+          flow: {
+            timeSaved: "7 hrs → 10 mins",
+            bottleneck: "5 PFMS Bank Branch Code Updates",
+            bottleneckTone: "warn",
+            steps: [
+              { icon: "badge", title: "Darpan ID", stat: "45 Verified", status: "Done" },
+              { icon: "db", title: "PFMS Sync", stat: "42 Active", status: "Active" },
+              { icon: "shield", title: "GFR 12A UCs", stat: "3-Yr Checked", status: "Done" },
+              { icon: "check", title: "Scheme Ready", stat: "90% Cohort", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "discovery",
+          stageNum: "02",
+          shortName: "Govt Schemes",
+          hubKpi: "64 Calls",
+          progressPct: 82,
+          color: "#CBE0C7",
+          accentDark: "#376E36",
+          iconType: "chart-search",
+          title: "Central & State Ministry Scheme Discovery",
+          desc: "Aggregates Grant-in-Aid calls from MWCD, Ministry of Rural Development, DST, NABARD, and State Social Welfare portals.",
+          kpis: [
+            { label: "Active Govt Schemes", value: "64 Calls", delta: "₹48.0 Cr Sanction Pool" },
+            { label: "High-Fit Schemes", value: "21 Calls", delta: "Exact Sector Match" },
+            { label: "NABARD / DST Calls", value: "14 Active", delta: "Livelihood & Tech" }
+          ],
+          isotype: {
+            title: "Eligible Ministry Schemes",
+            subtitle: "Each target = 1 scheme (21 of 50 top-ranked)",
+            unitIcon: "target",
+            total: 50,
+            filled: 21,
+            filledLabel: "High Fit (21)",
+            emptyLabel: "Other Ministries (29)"
+          },
+          chart: {
+            type: "doughnut",
+            badge: "Ministry Split",
+            title: "Government Funding Pool by Ministry (₹ Cr)",
+            subtitle: "Active Grant-in-Aid allocations across key ministries",
+            labels: ["Rural Dev & NABARD", "Women & Child Dev", "Science & Tech (DST)", "Social Justice & Health"],
+            datasets: [{
+              data: [18.5, 12.0, 9.5, 8.0],
+              backgroundColor: ["#CBE0C7", "#E8E2B4", "#D7C6CF", "#EACBB2"],
+              borderColor: "#1A1E36",
+              borderWidth: 2
+            }]
+          },
+          flow: {
+            timeSaved: "11 hrs → 5 mins",
+            bottleneck: "Optimal • Darpan Portal Synced",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "globe", title: "Ministry Feeds", stat: "18 Portals", status: "Done" },
+              { icon: "tag", title: "Scheme Rules", stat: "64 Parsed", status: "Done" },
+              { icon: "filter", title: "State Match", stat: "21 Shortlisted", status: "Done" },
+              { icon: "star", title: "Deadlines Set", stat: "Alerts Live", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "eligibility",
+          stageNum: "03",
+          shortName: "Scheme Norms",
+          hubKpi: "86% Fit",
+          progressPct: 86,
+          color: "#D5E1B8",
+          accentDark: "#4B6822",
+          iconType: "screen-search",
+          title: "Scheme Guideline & Norm Verification",
+          desc: "Cross-checks ministry cost norms, district backwardness criteria, and 3-year audited turnover rules via RAG.",
+          kpis: [
+            { label: "Norm Alignment Score", value: "86.5%", delta: "Ministry Guidelines" },
+            { label: "Policy Clauses Parsed", value: "610", delta: "PDF Scheme Manuals" },
+            { label: "NOC Requirements", value: "9 Flagged", delta: "District Collector/DEO" }
+          ],
+          isotype: {
+            title: "Ministry Norm Compliance",
+            subtitle: "Each shield = 2% norm fit (43 of 50 rules met)",
+            unitIcon: "shield",
+            total: 50,
+            filled: 43,
+            filledLabel: "Rules Met (43)",
+            emptyLabel: "NOC Needed (7)"
+          },
+          chart: {
+            type: "radar",
+            badge: "Norm Radar",
+            title: "Government Scheme Qualification Profile",
+            subtitle: "Comparison against Central Grant-in-Aid evaluation norms",
+            labels: ["Darpan & PFMS", "3-Yr Audit Record", "District Backwardness", "Cost Norm Adherence", "Field Staff Capacity", "UC Track Record"],
+            datasets: [
+              {
+                label: "NGO Cohort Average",
+                data: [94, 90, 88, 84, 86, 91],
+                backgroundColor: "rgba(26, 30, 54, 0.16)",
+                borderColor: "#1A1E36",
+                borderWidth: 2
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "6 hrs → 40 secs",
+            bottleneck: "9 District NOC Letters Flagged Early",
+            bottleneckTone: "warn",
+            steps: [
+              { icon: "db", title: "Manual Ingest", stat: "610 Clauses", status: "Done" },
+              { icon: "scale", title: "Cost Norm Check", stat: "Verified", status: "Done" },
+              { icon: "alert", title: "NOC Alert", stat: "9 Flagged", status: "Active" },
+              { icon: "check", title: "Eligible", stat: "86.5% Fit", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "drafting",
+          stageNum: "04",
+          shortName: "DPR Generator",
+          hubKpi: "19 DPRs",
+          progressPct: 85,
+          color: "#E8E2B4",
+          accentDark: "#7C6E18",
+          iconType: "checklist",
+          title: "Detailed Project Report (DPR) Generator",
+          desc: "Drafts structured Government DPRs with block-level baseline data, GFR-compliant budget schedules, and quarterly physical targets.",
+          kpis: [
+            { label: "Govt DPRs Generated", value: "19 DPRs", delta: "₹9.4 Cr Requested" },
+            { label: "DPR Drafting Speed", value: "22 mins", delta: "Down from 18 hrs" },
+            { label: "Cost-Norm Accuracy", value: "99.2%", delta: "Zero Math Errors" }
+          ],
+          isotype: {
+            title: "DPR Chapters Finalized",
+            subtitle: "Each doc = 1 DPR chapter (42 of 50 completed)",
+            unitIcon: "doc",
+            total: 50,
+            filled: 42,
+            filledLabel: "Completed (42)",
+            emptyLabel: "Annexures (8)"
+          },
+          chart: {
+            type: "bar",
+            badge: "DPR Time",
+            title: "DPR Preparation Time: Traditional vs. GrantPilot (Hrs)",
+            subtitle: "Hours saved across complex Government DPR sections",
+            labels: ["Block Baseline", "Technical Specs", "GFR Budget Table", "Quarterly Targets", "Annexure Forms"],
+            datasets: [
+              {
+                label: "Traditional (Hrs)",
+                data: [4.5, 4.0, 3.8, 3.0, 2.7],
+                backgroundColor: "#E5C4B6",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              },
+              {
+                label: "GrantPilot AI (Hrs)",
+                data: [0.12, 0.1, 0.08, 0.05, 0.05],
+                backgroundColor: "#2E6F56",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "18 hrs → 22 mins",
+            bottleneck: "Optimal • GFR Schedules Auto-Checked",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "spark", title: "DPR Outline", stat: "8 Chapters", status: "Done" },
+              { icon: "rupee", title: "GFR Budget", stat: "Auto-Balanced", status: "Done" },
+              { icon: "edit", title: "Officer Review", stat: "19 DPRs", status: "Active" },
+              { icon: "export", title: "DPR Export", stat: "PDF Ready", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "impact",
+          stageNum: "05",
+          shortName: "Social Impact",
+          hubKpi: "54,000+",
+          progressPct: 89,
+          color: "#EACBB2",
+          accentDark: "#8A5328",
+          iconType: "microscope-chart",
+          title: "Public Scheme Outcome & Inclusion Modeling",
+          desc: "Projects SC/ST/Women beneficiary coverage, village saturation metrics, and alignment with National Indicator Framework (NIF).",
+          kpis: [
+            { label: "Target Citizens Reached", value: "54,200", delta: "64% Women & SC/ST" },
+            { label: "Gram Panchayats", value: "112 GPs", delta: "Saturation Model" },
+            { label: "Cost per Beneficiary", value: "₹1,734", delta: "Within Ministry Cap" }
+          ],
+          isotype: {
+            title: "Gram Panchayat Saturation",
+            subtitle: "Each icon = 2 GPs (44 of 50 target = 88 GPs)",
+            unitIcon: "user",
+            total: 50,
+            filled: 44,
+            filledLabel: "Covered (88 GPs)",
+            emptyLabel: "Phase 2 (24 GPs)"
+          },
+          chart: {
+            type: "line",
+            badge: "Coverage Trend",
+            title: "Quarterly Citizen Enrollment Across 112 Gram Panchayats",
+            subtitle: "Projected enrollment trajectory under approved DPR timelines",
+            labels: ["Q1", "Q2", "Q3", "Q4"],
+            datasets: [
+              {
+                label: "Total Beneficiaries (k)",
+                data: [11.5, 26.0, 41.8, 54.2],
+                borderColor: "#1A1E36",
+                backgroundColor: "rgba(232, 226, 180, 0.5)",
+                fill: true,
+                tension: 0.3,
+                borderWidth: 2.5
+              }
+            ]
+          },
+          flow: {
+            timeSaved: "6 hrs → 10 mins",
+            bottleneck: "Optimal • Inclusion Quotas Met",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "chart", title: "Census Data", stat: "112 GPs", status: "Done" },
+              { icon: "calc", title: "Inclusion Split", stat: "64% Priority", status: "Done" },
+              { icon: "globe", title: "NIF Mapping", stat: "Verified", status: "Done" },
+              { icon: "check", title: "Output Table", stat: "Ready", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "compliance",
+          stageNum: "06",
+          shortName: "GFR Audit",
+          hubKpi: "84% Ready",
+          progressPct: 84,
+          color: "#E5C4B6",
+          accentDark: "#854632",
+          iconType: "funnel",
+          title: "GFR & Ministry Enclosure Audit",
+          desc: "Verifies GFR 12-A Utilization Certificates, bond/affidavit formats, Darpan XML sync, and District Collector recommendation letters.",
+          kpis: [
+            { label: "Govt Readiness Score", value: "84%", delta: "16 / 19 Ready" },
+            { label: "Affidavits Verified", value: "100%", delta: "Stamp & Notary Checked" },
+            { label: "Pending Collector NOC", value: "3 DPRs", delta: "Follow-Up Scheduled" }
+          ],
+          isotype: {
+            title: "GFR Enclosure Checklist",
+            subtitle: "Each shield = 1 DPR bundle (42 of 50 fully cleared)",
+            unitIcon: "shield",
+            total: 50,
+            filled: 42,
+            filledLabel: "Cleared (42)",
+            emptyLabel: "NOC Awaited (8)"
+          },
+          chart: {
+            type: "bar",
+            badge: "GFR Audit",
+            title: "Government Enclosure Verification Status",
+            subtitle: "Passed vs. Pending enclosures across 19 DPRs",
+            labels: ["Darpan XML", "GFR 12A UCs", "Bond Affidavit", "PFMS Mandate", "District NOC"],
+            datasets: [
+              {
+                label: "Verified",
+                data: [19, 18, 19, 17, 16],
+                backgroundColor: "#CBE1D7",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              },
+              {
+                label: "Pending",
+                data: [0, 1, 0, 2, 3],
+                backgroundColor: "#E5C4B6",
+                borderColor: "#1A1E36",
+                borderWidth: 1.5
+              }
+            ],
+            stacked: true
+          },
+          flow: {
+            timeSaved: "5 hrs → 2 mins",
+            bottleneck: "3 District NOCs in Final Signature",
+            bottleneckTone: "warn",
+            steps: [
+              { icon: "list", title: "GFR Rules", stat: "15 Checks", status: "Done" },
+              { icon: "scan", title: "UC Audit", stat: "18 Passed", status: "Done" },
+              { icon: "alert", title: "NOC Track", stat: "3 Awaited", status: "Active" },
+              { icon: "shield", title: "Portal Ready", stat: "84% Score", status: "Ready" }
+            ]
+          }
+        },
+        {
+          id: "archive",
+          stageNum: "07",
+          shortName: "Sanction Vault",
+          hubKpi: "7 Won",
+          progressPct: 92,
+          color: "#D7C6CF",
+          accentDark: "#6A485C",
+          iconType: "drawers",
+          title: "Sanction Order & UC Archive Vault",
+          desc: "Archives Darpan submission acknowledgments, Ministry Sanction Orders, and milestone-linked Utilization Certificates.",
+          kpis: [
+            { label: "DPRs Submitted", value: "16 Sent", delta: "Darpan & Portal" },
+            { label: "Sanctions Received", value: "7 Grants", delta: "₹3.85 Cr Approved" },
+            { label: "UC Compliance", value: "100%", delta: "Zero Pending UCs" }
+          ],
+          isotype: {
+            title: "Submitted & Sanctioned DPRs",
+            subtitle: "Each doc = 1 DPR (36 submitted/sanctioned of 50)",
+            unitIcon: "doc",
+            total: 50,
+            filled: 36,
+            filledLabel: "Submitted/Won (36)",
+            emptyLabel: "In Pipeline (14)"
+          },
+          chart: {
+            type: "polarArea",
+            badge: "Scheme Status",
+            title: "Government Scheme Application Pipeline",
+            subtitle: "Current stage of 19 DPRs processed in GrantPilot",
+            labels: ["Sanction Order Issued", "PAC / Committee Review", "State Scrutiny", "Ready to Upload"],
+            datasets: [{
+              data: [7, 5, 4, 3],
+              backgroundColor: ["#CBE1D7", "#E8E2B4", "#D7C6CF", "#EACBB2"],
+              borderColor: "#1A1E36",
+              borderWidth: 1.8
+            }]
+          },
+          flow: {
+            timeSaved: "3 hrs → 1 click",
+            bottleneck: "Optimal • Sanction Orders Archived",
+            bottleneckTone: "ok",
+            steps: [
+              { icon: "bundle", title: "DPR Pack", stat: "16 Sent", status: "Done" },
+              { icon: "clock", title: "PAC Review", stat: "5 Active", status: "Active" },
+              { icon: "trophy", title: "Sanctioned", stat: "7 Orders", status: "Done" },
+              { icon: "rupee", title: "PFMS Credit", stat: "₹3.85 Cr", status: "Ready" }
+            ]
+          }
+        }
+      ]
+    };
+
+    // -------------------------------------------------------------------------
+    // 2. COMPONENT STATE & CHART INSTANCE
+    // -------------------------------------------------------------------------
+    let activeCohort = 'rural';
+    let selectedIndex = 0; // Pinned wedge index (0..6)
+    let hoveredIndex = null; // Currently hovered wedge index
+    let stageChartInstance = null;
+    let autoTourTimer = null;
+
+    // Heptagon geometry centered at (300, 300)
+    // Start at -90 deg (12 o'clock) so Stage 1 sits at Top-Right and Stage 7 sits at Top-Left,
+    // matching the exact orientation and vertical top divider of the uploaded SVG diagram.
+    const CX = 300;
+    const CY = 300;
+    const R_OUTER = 236;
+    const R_INNER = 90;
+    const NUM_WEDGES = 7;
+    const STEP_DEG = 360 / NUM_WEDGES; // 51.42857 deg
+    const START_ANGLE_DEG = -90;
+
+    function polarToCartesian(cx, cy, r, angleDeg) {
+      const rad = (angleDeg * Math.PI) / 180;
+      return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad)
+      };
+    }
+
+    // Build straight-edged heptagonal facet wedge matching the geometric polygon outer rim
+    function buildHeptagonWedgePath(cx, cy, rInner, rOuter, startDeg, endDeg) {
+      const pOuterStart = polarToCartesian(cx, cy, rOuter, startDeg);
+      const pOuterEnd = polarToCartesian(cx, cy, rOuter, endDeg);
+      const pInnerEnd = polarToCartesian(cx, cy, rInner, endDeg);
+      const pInnerStart = polarToCartesian(cx, cy, rInner, startDeg);
+
+      return [
+        `M ${pOuterStart.x.toFixed(2)} ${pOuterStart.y.toFixed(2)}`,
+        `L ${pOuterEnd.x.toFixed(2)} ${pOuterEnd.y.toFixed(2)}`,
+        `L ${pInnerEnd.x.toFixed(2)} ${pInnerEnd.y.toFixed(2)}`,
+        `A ${rInner} ${rInner} 0 0 0 ${pInnerStart.x.toFixed(2)} ${pInnerStart.y.toFixed(2)}`,
+        'Z'
+      ].join(' ');
+    }
+
+    // Crisp geometric icons matching the 7 wedges in your uploaded visual
+    function renderWedgeIcon(iconType, x, y) {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)})`);
+      g.setAttribute('fill', 'none');
+      g.setAttribute('stroke', '#1A1E36');
+      g.setAttribute('stroke-width', '2');
+      g.setAttribute('stroke-linecap', 'round');
+      g.setAttribute('stroke-linejoin', 'round');
+
+      let inner = '';
+      switch (iconType) {
+        case 'community':
+          // Stage 1 (Top-Right): Graduation cap / org hub over 3 community figures
+          inner = `
+            <polygon points="0,-15 -12,-9.5 0,-4 12,-9.5" fill="#1A1E36"/>
+            <path d="M-7.5,-7.5V-3c0 1.6 3.3 2.6 7.5 2.6s7.5-1 7.5-2.6v-4.5"/>
+            <circle cx="-10.5" cy="7.5" r="2.8" fill="#1A1E36"/>
+            <path d="M-15,15c0-2.3 2-3.6 4.5-3.6s4.5,1.3 4.5,3.6"/>
+            <circle cx="0" cy="7.5" r="2.8" fill="#1A1E36"/>
+            <path d="M-4.5,15c0-2.3 2-3.6 4.5-3.6s4.5,1.3 4.5,3.6"/>
+            <circle cx="10.5" cy="7.5" r="2.8" fill="#1A1E36"/>
+            <path d="M6,15c0-2.3 2-3.6 4.5-3.6s4.5,1.3 4.5,3.6"/>
+          `;
+          break;
+        case 'chart-search':
+          // Stage 2 (Upper-Right): Bar chart + magnifying glass
+          inner = `
+            <rect x="-13" y="2" width="4.5" height="10" rx="1" fill="#1A1E36"/>
+            <rect x="-6.5" y="-5" width="4.5" height="17" rx="1" fill="#1A1E36"/>
+            <rect x="0" y="-11" width="4.5" height="23" rx="1" fill="#1A1E36"/>
+            <circle cx="8" cy="6" r="6" fill="#FCF9F5" stroke="#1A1E36" stroke-width="2.2"/>
+            <line x1="12.5" y1="10.5" x2="16.5" y2="14.5" stroke-width="2.4"/>
+          `;
+          break;
+        case 'screen-search':
+          // Stage 3 (Lower-Right): Monitor with graduation cap + magnifying glass
+          inner = `
+            <rect x="-14" y="-11" width="22" height="16" rx="2" fill="#1A1E36" fill-opacity="0.12"/>
+            <line x1="-7" y1="5" x2="-7" y2="10"/>
+            <line x1="-11" y1="10" x2="-3" y2="10"/>
+            <polygon points="-3,-6 -9,-3.5 -3,-1 3,-3.5" fill="#1A1E36"/>
+            <circle cx="7" cy="6" r="5.5" fill="#FCF9F5" stroke="#1A1E36" stroke-width="2.2"/>
+            <line x1="11" y1="10" x2="15" y2="14" stroke-width="2.4"/>
+          `;
+          break;
+        case 'checklist':
+          // Stage 4 (Bottom): Document with checkmark & right arrows
+          inner = `
+            <rect x="-12" y="-13" width="24" height="26" rx="2.5" fill="#1A1E36" fill-opacity="0.1"/>
+            <polyline points="-8,-6 -6,-4 -2.5,-8.5"/>
+            <line x1="1" y1="-6" x2="8" y2="-6"/>
+            <line x1="-8" y1="1" x2="8" y2="1"/>
+            <path d="M-8 7.5h8M-3 5l3 2.5-3 2.5"/>
+          `;
+          break;
+        case 'microscope-chart':
+          // Stage 5 (Lower-Left): Bar chart + microscope
+          inner = `
+            <rect x="-14" y="1" width="4" height="11" rx="0.8" fill="#1A1E36"/>
+            <rect x="-8.5" y="-5" width="4" height="17" rx="0.8" fill="#1A1E36"/>
+            <rect x="-3" y="-10" width="4" height="22" rx="0.8" fill="#1A1E36"/>
+            <line x1="3" y1="12" x2="15" y2="12" stroke-width="2.4"/>
+            <path d="M7,12c0-3 2.5-5 5.5-5"/>
+            <rect x="8" y="-11" width="4" height="11" rx="1" transform="rotate(22 10 -5.5)" fill="#1A1E36"/>
+          `;
+          break;
+        case 'funnel':
+          // Stage 6 (Mid-Left): Funnel filter bars
+          inner = `
+            <line x1="-14" y1="-9" x2="14" y2="-9" stroke-width="2.4"/>
+            <line x1="-10" y1="-3" x2="10" y2="-3" stroke-width="2.4"/>
+            <line x1="-6" y1="3" x2="6" y2="3" stroke-width="2.4"/>
+            <line x1="-3" y1="9" x2="3" y2="9" stroke-width="2.6"/>
+          `;
+          break;
+        case 'drawers':
+        default:
+          // Stage 7 (Top-Left): Dual filing cabinets / archive drawers
+          inner = `
+            <rect x="-13" y="-12" width="13" height="11" rx="1.5" fill="#1A1E36" fill-opacity="0.14"/>
+            <line x1="-10" y1="-6.5" x2="-3" y2="-6.5"/>
+            <rect x="-13" y="1" width="13" height="11" rx="1.5" fill="#1A1E36" fill-opacity="0.14"/>
+            <line x1="-10" y1="6.5" x2="-3" y2="6.5"/>
+            <rect x="2" y="-4" width="12" height="16" rx="1.5" fill="#1A1E36" fill-opacity="0.2"/>
+            <line x1="5" y1="1" x2="11" y2="1"/>
+            <line x1="5" y1="6" x2="11" y2="6"/>
+          `;
+          break;
+      }
+
+      g.innerHTML = inner;
+      return g;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. RENDER 7-WEDGE HEPTAGONAL SVG WHEEL
+    // -------------------------------------------------------------------------
+    function renderWheel() {
+      const stages = COHORT_DATASETS[activeCohort];
+      const wedgesLayer = document.getElementById('wedges-layer');
+      const hatchLayer = document.getElementById('sketch-lines-layer');
+      const clipPathEl = document.getElementById('ring-clip-path');
+      const pillsContainer = document.getElementById('quick-pills');
+
+      wedgesLayer.innerHTML = '';
+      hatchLayer.innerHTML = '';
+      pillsContainer.innerHTML = '';
+
+      // Full heptagon outer clip path
+      const pStart = polarToCartesian(CX, CY, R_OUTER, START_ANGLE_DEG);
+      let fullClip = `M ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)}`;
+      for (let i = 1; i <= NUM_WEDGES; i++) {
+        const pt = polarToCartesian(CX, CY, R_OUTER, START_ANGLE_DEG + i * STEP_DEG);
+        fullClip += ` L ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`;
+      }
+      fullClip += ' Z';
+      clipPathEl.setAttribute('d', fullClip);
+
+      stages.forEach((stage, idx) => {
+        const startDeg = START_ANGLE_DEG + idx * STEP_DEG;
+        const endDeg = startDeg + STEP_DEG;
+        const midDeg = startDeg + STEP_DEG / 2;
+        const pathData = buildHeptagonWedgePath(CX, CY, R_INNER, R_OUTER, startDeg, endDeg);
+
+        // Subtle hand-drawn radial hatch lines inside each wedge
+        for (let h = 1; h <= 5; h++) {
+          const hAngle = startDeg + (STEP_DEG / 6) * h;
+          const rStart = R_INNER + 16 + ((h * 19) % 42);
+          const rEnd = rStart + 32;
+          const a = polarToCartesian(CX, CY, rStart, hAngle - 2.5);
+          const b = polarToCartesian(CX, CY, rEnd, hAngle + 3.5);
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', a.x.toFixed(1));
+          line.setAttribute('y1', a.y.toFixed(1));
+          line.setAttribute('x2', b.x.toFixed(1));
+          line.setAttribute('y2', b.y.toFixed(1));
+          line.setAttribute('class', 'sketch-hatch');
+          hatchLayer.appendChild(line);
+        }
+
+        // Accessible <g role="button" tabindex="0">
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('role', 'button');
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('aria-label', `Stage ${stage.stageNum}: ${stage.title} (${stage.hubKpi})`);
+        g.setAttribute('data-index', idx);
+        g.classList.add('wedge-btn');
+
+        const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        shape.setAttribute('d', pathData);
+        shape.setAttribute('fill', stage.color);
+        shape.classList.add('wedge-shape');
+        g.appendChild(shape);
+
+        // Icon centered at midpoint of wedge
+        const iconPos = polarToCartesian(CX, CY, (R_INNER + R_OUTER) * 0.485, midDeg);
+        g.appendChild(renderWedgeIcon(stage.iconType, iconPos.x, iconPos.y));
+
+        // Events: Hover & Focus preview; Click pins
+        g.addEventListener('mouseenter', () => {
+          stopAutoTour();
+          previewStage(idx, false);
+        });
+        g.addEventListener('focus', () => {
+          previewStage(idx, false);
+        });
+        g.addEventListener('mouseleave', () => {
+          clearHover();
+        });
+        g.addEventListener('blur', () => {
+          clearHover();
+        });
+        g.addEventListener('click', () => {
+          stopAutoTour();
+          previewStage(idx, true);
+        });
+        g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            stopAutoTour();
+            previewStage(idx, true);
+          }
+        });
+
+        wedgesLayer.appendChild(g);
+
+        // Quick-access pill below wheel
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.textContent = `${stage.stageNum}. ${stage.shortName}`;
+        pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold border border-[#E2D8C9] bg-[#F5EFE6] hover:bg-[#1A1E36] hover:text-[#FCF9F5] transition';
+        pill.addEventListener('mouseenter', () => {
+          stopAutoTour();
+          previewStage(idx, false);
+        });
+        pill.addEventListener('mouseleave', () => clearHover());
+        pill.addEventListener('click', () => {
+          stopAutoTour();
+          previewStage(idx, true);
+        });
+        pillsContainer.appendChild(pill);
+      });
+
+      syncWheelActiveState();
+    }
+
+    function previewStage(idx, pin) {
+      hoveredIndex = idx;
+      if (pin) {
+        selectedIndex = idx;
+      }
+      syncWheelActiveState();
+      renderRightVisuals(idx, !pin);
+    }
+
+    function clearHover() {
+      hoveredIndex = null;
+      syncWheelActiveState();
+      renderRightVisuals(selectedIndex, false);
+    }
+
+    function syncWheelActiveState() {
+      const currentIdx = hoveredIndex !== null ? hoveredIndex : selectedIndex;
+      document.querySelectorAll('.wedge-btn').forEach((el) => {
+        const idx = Number(el.getAttribute('data-index'));
+        el.classList.toggle('is-active', idx === currentIdx);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. RENDER RIGHT-HAND GRAPHS & PICTORIAL VISUALIZATIONS
+    // -------------------------------------------------------------------------
+    function renderRightVisuals(idx, isHoverPreview) {
+      const stage = COHORT_DATASETS[activeCohort][idx];
+
+      // A. Update Central Hub & Radial Progress Ring
+      const circumference = 2 * Math.PI * 68; // 427.26
+      const offset = circumference - (stage.progressPct / 100) * circumference;
+      const ringEl = document.getElementById('hub-progress-ring');
+      ringEl.style.strokeDashoffset = offset.toFixed(1);
+      ringEl.style.stroke = stage.accentDark;
+
+      document.getElementById('hub-stage-num').textContent = `STAGE ${stage.stageNum} / 07`;
+      document.getElementById('hub-stage-num').setAttribute('fill', stage.accentDark);
+      document.getElementById('hub-kpi-big').textContent = stage.hubKpi;
+      document.getElementById('hub-short-name').textContent = stage.shortName;
+
+      document.getElementById('wheel-interaction-status').textContent = isHoverPreview
+        ? `Hovering: Stage ${stage.stageNum}`
+        : `Pinned: Stage ${stage.stageNum}`;
+
+      // B. Header & 3 KPI Stat Pills
+      document.getElementById('stage-color-dot').style.backgroundColor = stage.color;
+      document.getElementById('stage-badge').textContent = `Stage ${stage.stageNum} • ${stage.shortName}`;
+      document.getElementById('stage-badge').style.color = stage.accentDark;
+      document.getElementById('stage-mode-tag').textContent = isHoverPreview
+        ? 'Hover Preview (Click wedge to pin)'
+        : 'Pinned View (Hover any wedge to compare)';
+
+      document.getElementById('stage-title').textContent = stage.title;
+      document.getElementById('stage-desc').textContent = stage.desc;
+
+      const kpiContainer = document.getElementById('stage-kpi-pills');
+      kpiContainer.innerHTML = stage.kpis.map(k => `
+        <div class="rounded-xl bg-[#F5EFE6]/80 border border-[#E2D8C9] px-3.5 py-2.5">
+          <div class="text-[11px] font-medium text-[#1A1E36]/65">${k.label}</div>
+          <div class="flex items-baseline justify-between gap-2 mt-0.5">
+            <span class="font-serif text-lg font-bold text-[#1A1E36]">${k.value}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-[#1A1E36]/80 border border-[#E2D8C9]">${k.delta}</span>
+          </div>
+        </div>
+      `).join('');
+
+      // C. Pictorial Unit Array (50-Icon Isotype Grid)
+      renderIsotypeGrid(stage);
+
+      // D. Chart.js Analytical Graph
+      renderStageChart(stage);
+
+      // E. Pictorial Milestone / Step Flow Bar
+      renderMilestoneFlow(stage);
+    }
+
+    function getIsotypeSvg(unitType, isFilled, fillColor) {
+      const stroke = isFilled ? '#1A1E36' : '#1A1E36';
+      const opacity = isFilled ? '1' : '0.2';
+      const fill = isFilled ? fillColor : 'none';
+
+      switch (unitType) {
+        case 'user':
+          return `<svg class="w-4 h-4 isotype-unit" style="opacity:${opacity}" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="2">
+            <circle cx="12" cy="7" r="4"/>
+            <path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5"/>
+          </svg>`;
+        case 'target':
+          return `<svg class="w-4 h-4 isotype-unit" style="opacity:${opacity}" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="4.5"/>
+            <circle cx="12" cy="12" r="1.2" fill="${stroke}"/>
+          </svg>`;
+        case 'shield':
+          return `<svg class="w-4 h-4 isotype-unit" style="opacity:${opacity}" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="2">
+            <path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z"/>
+            ${isFilled ? '<polyline points="9 12 11 14 15 10"/>' : ''}
+          </svg>`;
+        case 'doc':
+        default:
+          return `<svg class="w-4 h-4 isotype-unit" style="opacity:${opacity}" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="2">
+            <path d="M6 3h9l4 4v14H6z"/>
+            <polyline points="14 3 14 8 19 8"/>
+          </svg>`;
+      }
+    }
+
+    function renderIsotypeGrid(stage) {
+      const iso = stage.isotype;
+      document.getElementById('isotype-title').textContent = iso.title;
+      document.getElementById('isotype-subtitle').textContent = iso.subtitle;
+      document.getElementById('isotype-ratio-badge').textContent = `${iso.filled} / ${iso.total}`;
+      document.getElementById('isotype-ratio-badge').style.backgroundColor = stage.color;
+      document.getElementById('isotype-legend-dot').style.backgroundColor = stage.color;
+      document.getElementById('isotype-legend-dot').style.border = '1px solid #1A1E36';
+      document.getElementById('isotype-filled-label').textContent = iso.filledLabel;
+      document.getElementById('isotype-empty-label').textContent = iso.emptyLabel;
+
+      const gridEl = document.getElementById('isotype-grid');
+      let html = '';
+      for (let i = 0; i < iso.total; i++) {
+        const isFilled = i < iso.filled;
+        html += `<div title="${isFilled ? iso.filledLabel : iso.emptyLabel}">${getIsotypeSvg(iso.unitIcon, isFilled, stage.color)}</div>`;
+      }
+      gridEl.innerHTML = html;
+    }
+
+    function renderStageChart(stage) {
+      document.getElementById('chart-title').textContent = stage.chart.title;
+      document.getElementById('chart-subtitle').textContent = stage.chart.subtitle;
+      document.getElementById('chart-type-badge').textContent = stage.chart.badge;
+
+      const canvas = document.getElementById('stage-analytics-chart');
+      const ctx = canvas.getContext('2d');
+
+      if (stageChartInstance) {
+        stageChartInstance.destroy();
+      }
+
+      const isRadial = stage.chart.type === 'doughnut' || stage.chart.type === 'polarArea';
+      const isRadar = stage.chart.type === 'radar';
+
+      const options = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 320 },
+        plugins: {
+          legend: {
+            display: isRadial || isRadar || stage.chart.datasets.length > 1,
+            position: 'bottom',
+            labels: {
+              boxWidth: 10,
+              padding: 10,
+              usePointStyle: true,
+              color: '#1A1E36',
+              font: { family: 'Shantell Sans', size: 10.5, weight: '600' }
+            }
+          },
+          tooltip: {
+            backgroundColor: '#1A1E36',
+            titleColor: '#FCF9F5',
+            bodyColor: '#FCF9F5',
+            padding: 10,
+            cornerRadius: 8
+          }
+        }
+      };
+
+      if (stage.chart.type === 'bar') {
+        options.indexAxis = stage.chart.horizontal ? 'y' : 'x';
+        options.scales = {
+          x: {
+            stacked: !!stage.chart.stacked,
+            grid: { color: 'rgba(26, 30, 54, 0.06)' },
+            ticks: { color: '#1A1E36', font: { family: 'Shantell Sans', size: 10.5 } }
+          },
+          y: {
+            stacked: !!stage.chart.stacked,
+            grid: { display: false },
+            ticks: { color: '#1A1E36', font: { family: 'Shantell Sans', size: 10.5 } }
+          }
+        };
+      } else if (stage.chart.type === 'line') {
+        options.scales = {
+          x: {
+            grid: { display: false },
+            ticks: { color: '#1A1E36', font: { family: 'Shantell Sans', size: 10.5 } }
+          },
+          y: {
+            grid: { color: 'rgba(26, 30, 54, 0.07)' },
+            ticks: { color: '#1A1E36', font: { family: 'Shantell Sans', size: 10.5 } }
+          }
+        };
+      } else if (isRadar) {
+        options.scales = {
+          r: {
+            suggestedMin: 50,
+            suggestedMax: 100,
+            ticks: { display: false },
+            grid: { color: 'rgba(26, 30, 54, 0.12)' },
+            pointLabels: { color: '#1A1E36', font: { family: 'Shantell Sans', size: 10, weight: '600' } }
+          }
+        };
+      }
+
+      stageChartInstance = new Chart(ctx, {
+        type: stage.chart.type,
+        data: {
+          labels: stage.chart.labels,
+          datasets: stage.chart.datasets
+        },
+        options
+      });
+    }
+
+    function getStepSmallIcon(type) {
+      const icons = {
+        upload: '<path d="M12 16V4m0 0l-4 4m4-4l4 4M4 20h16"/>',
+        scan: '<rect x="4" y="4" width="16" height="16" rx="2"/><line x1="4" y1="12" x2="20" y2="12"/>',
+        badge: '<circle cx="12" cy="8" r="4"/><path d="M8 14l-2 7 6-3 6 3-2-7"/>',
+        check: '<polyline points="20 6 9 17 4 12"/>',
+        globe: '<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/>',
+        tag: '<path d="M4 12V4h8l8 8-8 8-8-8z"/>',
+        filter: '<polygon points="3 5 21 5 14 13 14 19 10 21 10 13 3 5"/>',
+        star: '<polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9"/>',
+        db: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/>',
+        scale: '<line x1="12" y1="4" x2="12" y2="20"/><line x1="5" y1="8" x2="19" y2="8"/>',
+        alert: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r="0.8"/>',
+        spark: '<polygon points="12 2 14.5 9.5 22 12 14.5 14.5 12 22 9.5 14.5 2 12 9.5 9.5"/>',
+        rupee: '<path d="M7 5h10M7 9h10M7 9c4 0 6 2 6 5H7l7 6"/>',
+        edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+        export: '<path d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16"/>',
+        chart: '<line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/>',
+        calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/>',
+        list: '<line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+        shield: '<path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z"/>',
+        bundle: '<rect x="4" y="5" width="16" height="14" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/>',
+        send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+        clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+        trophy: '<path d="M6 4h12v5a6 6 0 0 1-12 0V4zM12 15v5M8 20h8"/>'
+      };
+      return `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="#1A1E36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[type] || icons.check}</svg>`;
+    }
+
+    function renderMilestoneFlow(stage) {
+      const flow = stage.flow;
+      document.getElementById('time-saved-pill').textContent = flow.timeSaved;
+
+      const badgeEl = document.getElementById('bottleneck-badge');
+      badgeEl.textContent = flow.bottleneck;
+      badgeEl.className = flow.bottleneckTone === 'warn'
+        ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300'
+        : 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300';
+
+      const gridEl = document.getElementById('milestone-flow-grid');
+      gridEl.innerHTML = flow.steps.map((step, i) => `
+        <div class="relative rounded-xl bg-[#F5EFE6]/75 border border-[#E2D8C9] p-3 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="w-7 h-7 rounded-lg flex items-center justify-center border border-[#1A1E36]/20" style="background-color: ${stage.color};">
+              ${getStepSmallIcon(step.icon)}
+            </span>
+            <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white border border-[#E2D8C9] text-[#1A1E36]/75">
+              ${step.status}
+            </span>
+          </div>
+          <div class="mt-2">
+            <div class="text-xs font-bold text-[#1A1E36]">${i + 1}. ${step.title}</div>
+            <div class="text-[11px] font-semibold text-[#1A1E36]/70 mt-0.5">${step.stat}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. COHORT SWITCHER, AUTO-TOUR & RESET CONTROLS
+    // -------------------------------------------------------------------------
+    function switchCohort(cohortKey) {
+      activeCohort = cohortKey;
+      document.querySelectorAll('.cohort-btn').forEach(btn => {
+        btn.className = 'cohort-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#1A1E36]/75 hover:text-[#1A1E36] transition';
+      });
+      const activeBtn = document.getElementById(`cohort-btn-${cohortKey}`);
+      if (activeBtn) {
+        activeBtn.className = 'cohort-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1A1E36] text-[#FCF9F5] transition';
+      }
+
+      renderWheel();
+      renderRightVisuals(hoveredIndex !== null ? hoveredIndex : selectedIndex, hoveredIndex !== null);
+    }
+
+    function toggleAutoTour() {
+      if (autoTourTimer) {
+        stopAutoTour();
+      } else {
+        document.getElementById('autotour-label').textContent = 'Stop Tour';
+        document.getElementById('autotour-dot').className = 'w-2 h-2 rounded-full bg-emerald-600 animate-ping';
+        autoTourTimer = setInterval(() => {
+          selectedIndex = (selectedIndex + 1) % NUM_WEDGES;
+          hoveredIndex = null;
+          syncWheelActiveState();
+          renderRightVisuals(selectedIndex, false);
+        }, 2200);
+      }
+    }
+
+    function stopAutoTour() {
+      if (autoTourTimer) {
+        clearInterval(autoTourTimer);
+        autoTourTimer = null;
+        document.getElementById('autotour-label').textContent = 'Auto-Tour';
+        document.getElementById('autotour-dot').className = 'w-2 h-2 rounded-full bg-amber-500';
+      }
+    }
+
+    function resetDashboard() {
+      stopAutoTour();
+      selectedIndex = 0;
+      hoveredIndex = null;
+      switchCohort('rural');
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderWheel();
+      renderRightVisuals(0, false);
+    });
+  </script>
+</body>
+</html>

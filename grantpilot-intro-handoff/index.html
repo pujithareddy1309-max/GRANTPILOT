@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GrantPilot Intro Animation</title>
+  <link rel="stylesheet" href="./intro.css">
+  <script src="./intro.js" defer></script>
+</head>
+<body class="intro-active">
+  <main id="workspace" class="workspace-hidden" tabindex="-1" aria-hidden="true">
+    <section class="workspace-preview">
+      <p class="eyebrow">GRANTPILOT</p>
+      <h1>Your backend-connected workspace goes here</h1>
+      <p>This preview area is replaced by the application when you integrate the intro.</p>
+    </section>
+  </main>
+
+  <section id="grantpilot-intro" class="grantpilot-intro" aria-label="GrantPilot welcome animation">
+    <video id="grantpilot-intro-video" autoplay muted playsinline preload="auto" aria-label="GrantPilot welcome video">
+      <source src="./Man_climbing_stairs_and_entering_34776d7e.mp4" type="video/mp4">
+    </video>
+    <div id="grantpilot-intro-controls" class="intro-controls">
+      <button id="grantpilot-intro-play" type="button">Play intro with sound</button>
+      <button id="grantpilot-intro-skip" type="button">Skip intro</button>
+    </div>
+  </section>
+</body>
+</html>
