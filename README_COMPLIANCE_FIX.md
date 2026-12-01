@@ -1,48 +1,49 @@
-# GrantPilot compliance checklist fix
+# Compliance checklist: setup and limitations
 
-## What changed
+GrantPilot saves the compliance checklist to Supabase so a user's selections
+persist across refreshes. The checklist currently has five manually updated
+items. **Reset Checklist** marks them pending; **Verify All** marks them
+verified; individual changes are saved as well.
 
-- **Reset Checklist** now clears all five checks to `Pending` (0%).
-- **Verify All** marks all five checks `Verified` (100%).
-- Both bulk actions save all five rows to Supabase `public.compliance_checks`.
-- Individual checkbox changes are saved and reverted in the interface if Supabase reports a save failure.
-- Compliance initialization and saves now wait for the authenticated user's organisation to load; saves are no longer silently skipped by a shared `saving` flag.
-- Refreshing the page reloads saved statuses from Supabase.
+## Database prerequisites
 
-## Files replaced
+The app expects an existing `public.compliance_checks` table with at least:
 
-- `grantpilot-compliance.js`
-- `grantpilot_integrated_workspace.html`
+- `organization_id`
+- `check_key`
+- `label`
+- `status`
+- `verified_at`
 
-All other project files are retained from the uploaded ZIP.
+The table must reference the existing organisation records. The app upserts one
+row per organisation and check key, so apply
+[`supabase/grantpilot_compliance_persistence.sql`](supabase/grantpilot_compliance_persistence.sql)
+to create the unique index required for that upsert.
 
-## Apply the update
+For tenant isolation, create the `organizations`, `documents`, and
+`compliance_checks` tables first, create the private `org-documents` bucket,
+then run
+[`supabase/grantpilot_security_policies.sql`](supabase/grantpilot_security_policies.sql)
+in the Supabase SQL Editor. The security script enforces the current
+owner-only model (`organizations.owner_id = auth.uid()`) and expects document
+object paths to begin with the authenticated user's ID and organisation ID.
+It does not create tables or run automatically when the repository is pushed.
 
-1. Make a backup of your current extracted project folder.
-2. Extract this ZIP.
-3. Replace your current project folder contents with the contents of the `social welfare` folder in this ZIP (or copy the two replaced files above into your existing folder).
-4. Keep your existing `auth-config.js` configuration unchanged.
-5. Restart Live Server and sign in again.
+If the deployed project contains other organisation-data tables, they need
+separately reviewed RLS policies. The current model does not support multiple
+users sharing an organisation. Verify the deployed policies and bucket
+settings in Supabase after applying the SQL; the source files alone cannot
+confirm live configuration.
 
-## Supabase prerequisite
+## Manual verification
 
-The unique index is required for the upsert operation. It was part of the earlier GrantPilot setup; the repeatable SQL is also included at `supabase/grantpilot_compliance_persistence.sql`.
+1. Sign in and save an organisation profile.
+2. Open the compliance checker and mark one item verified.
+3. Refresh and confirm the status remains saved.
+4. Use **Reset Checklist**, refresh, and confirm the items remain pending.
+5. Use **Verify All**, refresh, and confirm the items remain verified.
+6. Test with a second account and confirm it cannot read or change the first
+   account's organisation or compliance rows.
 
-In Supabase SQL Editor, run that SQL if you are unsure whether the index exists. Do not paste the filename/path into SQL Editor; open the `.sql` file and paste its contents.
-
-Before exposing the app, run `supabase/grantpilot_security_policies.sql` in the Supabase SQL Editor. It enables RLS and limits `organizations`, `documents`, and `compliance_checks` to the authenticated owner. It also makes the `org-documents` bucket private and restricts object operations to paths under that owner's user and organization IDs. The migration expects document paths in the format used by `grantpilot-documents.js` and fails if the bucket does not exist.
-
-This migration covers the organisation-scoped tables referenced by this app. If the deployed project has additional organisation-data tables, add and verify equivalent policies for them before deployment. Applying this file to the repository does not apply it to the live Supabase project.
-
-## Verify the fix
-
-1. Open Compliance Checker.
-2. Click **Reset Checklist**. Expected result: 0%, all five unchecked.
-3. Refresh the page. Expected result: still 0%, all five unchecked.
-4. Check one item. Expected result: 20%.
-5. Refresh. Expected result: that one item remains checked (20%).
-6. Click **Verify All**. Expected result: 100%, all five checked.
-7. Refresh. Expected result: still 100%.
-8. In Supabase Table Editor, inspect `public.compliance_checks` for the current `organization_id`; there should be one row per `check_key`, with `status` set to `pending` or `verified` as appropriate.
-
-A checked box is a manually recorded readiness status. It is not automatic validation that a certificate or other evidence is legally valid.
+These statuses are user attestations only. GrantPilot does not inspect
+certificates, validate their legal status, or provide compliance advice.
