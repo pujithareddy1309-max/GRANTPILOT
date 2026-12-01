@@ -30,7 +30,9 @@ The unique index is required for the upsert operation. It was part of the earlie
 
 In Supabase SQL Editor, run that SQL if you are unsure whether the index exists. Do not paste the filename/path into SQL Editor; open the `.sql` file and paste its contents.
 
-The signed-in user must be allowed by the existing Row Level Security policies to select and insert/update only their organisation's compliance rows. This ZIP does not weaken or bypass RLS.
+Before exposing the app, run `supabase/grantpilot_security_policies.sql` in the Supabase SQL Editor. It enables RLS and limits `organizations`, `documents`, and `compliance_checks` to the authenticated owner. It also makes the `org-documents` bucket private and restricts object operations to paths under that owner's user and organization IDs. The migration expects document paths in the format used by `grantpilot-documents.js` and fails if the bucket does not exist.
+
+This migration covers the organisation-scoped tables referenced by this app. If the deployed project has additional organisation-data tables, add and verify equivalent policies for them before deployment. Applying this file to the repository does not apply it to the live Supabase project.
 
 ## Verify the fix
 
